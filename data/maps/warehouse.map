@@ -1,0 +1,44 @@
+name Warehouse
+sky 70 78 96
+floor 96 96 104
+fog 18 60
+bounds 24.6
+player 0 21 0
+
+spawn -21 -21
+spawn 21 -21
+spawn -21 0
+spawn 21 0
+spawn 0 -21
+spawn -21 14
+spawn 21 14
+
+mat wall 120 124 134
+mat shelf 70 90 130
+mat crate 160 112 62
+mat pillar 150 150 156
+mat metal 90 94 100
+
+# paredes
+box wall 0 0 -25 52 8 2
+box wall 0 0 25 52 8 2
+box wall 25 0 0 2 8 50
+box wall -25 0 0 2 8 50
+
+# estanterias (filas con huecos)
+row shelf -15 0 -12 4 3 1.2 3 15 0
+row shelf -15 0 -5 4 3 1.2 3 15 0
+row shelf -15 0 4 4 3 1.2 3 15 0
+# columnas
+row pillar -18 0 -18 1.2 8 1.2 4 12 0
+row pillar -18 0 10 1.2 8 1.2 4 12 0
+# pilas de cajas
+box crate 0 0 -16 2 2 2
+box crate 0 2 -16 2 1 2
+box crate -8 0 12 2 1 2
+box crate -8 1 12 1.4 1 1.4
+box crate 8 0 12 2 1 2
+box crate 10 0 -10 3 1 2
+box metal 0 0 0 6 1.4 1
+box metal -20 0 18 1 3 6
+box metal 20 0 -18 1 3 6

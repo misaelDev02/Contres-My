@@ -1,0 +1,11 @@
+#ifndef WORLD_H
+#define WORLD_H
+/* Contenedor de todo lo que "vive" en una partida (excepto el jugador). */
+#include "map.h"
+#include "enemy.h"
+
+typedef struct World {
+    Map map;
+    EnemySystem enemies;
+} World;
+#endif

@@ -1,0 +1,51 @@
+# Mapa tipo "dust". Comandos:
+#   name <texto>        sky r g b      floor r g b      fog near far     bounds half
+#   player x z yawDeg   spawn x z      (spawns de enemigos)
+#   mat <nombre> r g b
+#   box <mat> cx baseY cz sx sy sz
+#   row <mat> cx baseY cz sx sy sz count dx dz   (repite una caja)
+name Dust Arena
+sky 246 200 150
+floor 232 205 150
+fog 30 80
+bounds 28.6
+player 0 25 0
+
+spawn -25 -25
+spawn 25 -25
+spawn -25 -6
+spawn 25 8
+spawn 0 -26
+spawn -26 22
+spawn 26 24
+spawn -8 -14
+
+mat wall 236 196 130
+mat wall2 214 150 96
+mat crate 196 84 60
+mat conc 96 140 150
+
+# perimetro
+box wall 0 0 -30 62 6 2
+box wall 0 0 30 62 6 2
+box wall 30 0 0 2 6 60
+box wall -30 0 0 2 6 60
+# muros interiores
+box wall2 -10 0 -8 12 4 1
+box wall2 10 0 8 12 4 1
+box wall 15 0 -18 10 4 1
+box wall 10 0 -23 1 4 10
+box wall2 -20 0 -2 1 4 12
+box conc 22 0 2 1 3 8
+# cajas
+box crate -18 0 10 2 2 2
+box crate -18 0 12 2 1 2
+box crate -5 0 18 3 1.2 3
+box crate 5 0 -5 1.5 1.5 1.5
+box crate 20 0 15 2 2 2
+box crate 22 0 15 2 1 2
+box crate -22 0 -15 2 1 2
+box crate -12 0 -20 4 1 2
+box conc 0 0 0 3 1 3
+box crate 0 1 0 1.5 1 1.5
+box conc 12 0 22 1.2 1 4

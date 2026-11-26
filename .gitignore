@@ -1,0 +1,26 @@
+# Build outputs
+/build/
+/csproto
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Archives and packaged releases
+*.zip
+*.7z
+*.rar
+*.tar
+*.gz
+
+# Generated captures and logs
+/out.png
+*.log
+
+# Local editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
