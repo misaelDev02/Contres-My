@@ -103,7 +103,7 @@ void Menu_Open(Menu *m, MenuScreen root) {
     m->sel = 0; m->drag = 0; m->justOpened = true;
 }
 
-MenuEvent Menu_Draw(Menu *m, GameConfig *cfg, char (*mapNames)[64], int mapCount, int curMap) {
+MenuEvent Menu_Draw(Menu *m, GameConfig *cfg, char (*mapNames)[64], int mapCount, int curMap, const Arsenal *arsenal) {
     M = m; ev = MEV_NONE; wantGo = false; cid = 0;
     int W = GetScreenWidth(), H = GetScreenHeight();
     bool allowBack = !m->justOpened;
@@ -122,12 +122,13 @@ MenuEvent Menu_Draw(Menu *m, GameConfig *cfg, char (*mapNames)[64], int mapCount
     /* fondo */
     DrawRectangle(0, 0, W, H, (Color){0, 0, 0, m->root == MENU_MAIN ? 120 : 170});
 
-    /* volver con ESC */
+    /* volver con ESC (o cerrar tienda con B) */
     if (allowBack && Input_Pressed(ACT_PAUSE)) {
         if (m->screen == MENU_SETTINGS) { ev = MEV_SAVE_SETTINGS; Go(m->root); }
         else if (m->screen == MENU_MAPS) Go(m->root);
-        else if (m->root == MENU_PAUSE) ev = MEV_RESUME;
+        else if (m->root == MENU_PAUSE || m->root == MENU_SHOP) ev = MEV_RESUME;
     }
+    if (allowBack && m->screen == MENU_SHOP && Input_Pressed(ACT_SHOP)) ev = MEV_RESUME;
 
     colW = 420; rowH = 52; baseY = 230; colX = W / 2.0f - colW / 2;
 
@@ -186,9 +187,58 @@ MenuEvent Menu_Draw(Menu *m, GameConfig *cfg, char (*mapNames)[64], int mapCount
         if (Button("VOLVER")) { ev = MEV_SAVE_SETTINGS; Go(m->root); }
         break;
     }
+
+    case MENU_SHOP: {
+        Header("TIENDA DE ARMAS", "Elige un arma para reemplazar su slot (1-6 o clic)");
+        colW = 640; colX = W / 2.0f - colW / 2; rowH = 48;
+        float y = 162;
+        int total = Weapons_Count(), keyNum = 0;
+        for (int slot = 1; slot <= 2; slot++) {
+            DrawText(slot == 1 ? "ARMAS GRANDES (Slot 1 - reemplaza rifle)" : "SECUNDARIAS (Slot 2 - reemplaza pistola)",
+                     (int)colX, (int)y, 18, ACC);
+            y += 26;
+            for (int i = 0; i < total; i++) {
+                const WeaponDef *wd = Weapons_At(i);
+                if (!wd || wd->slot != slot || wd->kind == WK_MELEE) continue;
+                keyNum++;
+                bool owned = false;
+                if (arsenal) {
+                    for (int k = 0; k < arsenal->count; k++)
+                        if (arsenal->items[k].def == wd) owned = true;
+                }
+                int id = cid++;
+                Rectangle r = {colX, y, colW, rowH - 6};
+                y += rowH;
+                bool sel = Hot(r, id);
+                RowBg(r, sel);
+                Color tc = sel ? BLACK : WHITE;
+                Color sub = sel ? (Color){30, 30, 40, 255} : (Color){200, 200, 220, 220};
+                int ty = (int)(r.y + (r.height - 22) / 2);
+                const char *left = TextFormat("[%d]  %s%s", keyNum, wd->name, owned ? "   (EQUIPADA)" : "");
+                const char *stats = wd->scope
+                    ? TextFormat("DMG %.0f   %d/%d   MIRA 2X", wd->damage, wd->mag, wd->reserve)
+                    : (wd->pellets > 1
+                        ? TextFormat("DMG %.0fx%d   %d/%d", wd->damage, wd->pellets, wd->mag, wd->reserve)
+                        : TextFormat("DMG %.0f   %d/%d%s", wd->damage, wd->mag, wd->reserve, wd->automatic ? "   AUTO" : ""));
+                DrawText(left, (int)r.x + 16, ty, 22, owned && !sel ? ACC : tc);
+                DrawText(stats, (int)(r.x + r.width - 18 - MeasureText(stats, 18)), ty + 2, 18, sub);
+                bool hover = CheckCollisionPointRec(GetMousePosition(), r);
+                bool quick = keyNum <= 9 && IsKeyPressed(KEY_ONE + keyNum - 1);
+                if (quick || (sel && ((hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) || IsKeyPressed(KEY_ENTER)))) {
+                    m->arg = i; ev = MEV_BUY_WEAPON;
+                }
+            }
+            y += 12;
+        }
+        baseY = y - cid * rowH;
+        if (Button("CERRAR  [B / ESC]")) ev = MEV_RESUME;
+        break;
+    }
     }
 
-    const char *hint = "Raton o W/S: navegar    ENTER / clic: elegir    A/D: ajustar    ESC: volver";
+    const char *hint = m->screen == MENU_SHOP
+        ? "Clic / ENTER / 1-6: equipar arma    W/S: navegar    B o ESC: cerrar"
+        : "Raton o W/S: navegar    ENTER / clic: elegir    A/D: ajustar    ESC: volver";
     DrawText(hint, W / 2 - MeasureText(hint, 18) / 2, H - 34, 18, (Color){255, 255, 255, 140});
 
     m->itemCount = cid;

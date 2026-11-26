@@ -44,6 +44,51 @@ static void DrawRadar(const Player *p, const World *w, int W) {
     DrawTriangle((Vector2){(float)cx, (float)cy - 7}, (Vector2){(float)cx - 5, (float)cy + 5}, (Vector2){(float)cx + 5, (float)cy + 5}, (Color){90, 200, 255, 255});
 }
 
+static void DrawScope(int W, int H, int zoom) {
+    int cx = W / 2, cy = H / 2;
+    float r = H * 0.45f;
+    int left = cx - (int)r, right = cx + (int)r, top = cy - (int)r, bot = cy + (int)r;
+
+    /* mascara negra alrededor de la lente circular */
+    if (left > 0) DrawRectangle(0, 0, left, H, BLACK);
+    if (right < W) DrawRectangle(right, 0, W - right, H, BLACK);
+    if (top > 0) DrawRectangle(left, 0, right - left, top, BLACK);
+    if (bot < H) DrawRectangle(left, bot, right - left, H - bot, BLACK);
+
+    const int segs = 64;
+    for (int i = 0; i < segs; i++) {
+        float a0 = (float)i * (2.0f * PI / segs);
+        float a1 = (float)(i + 1) * (2.0f * PI / segs);
+        float am = 0.5f * (a0 + a1);
+        float sx = cosf(am) >= 0 ? (float)right : (float)left;
+        float sy = sinf(am) >= 0 ? (float)bot : (float)top;
+        Vector2 p0 = {cx + cosf(a0) * r, cy + sinf(a0) * r};
+        Vector2 p1 = {cx + cosf(a1) * r, cy + sinf(a1) * r};
+        Vector2 corner = {sx, sy};
+        DrawTriangle(corner, p1, p0, BLACK);
+        DrawTriangle(corner, p0, p1, BLACK);
+    }
+
+    /* reticulo tipo Counter-Strike */
+    DrawRectangle(left, cy, right - left, 1, (Color){12, 12, 16, 235});
+    DrawRectangle(cx, top, 1, bot - top, (Color){12, 12, 16, 235});
+    int thickLen = (int)(r * 0.45f);
+    DrawRectangle(left, cy - 2, thickLen, 4, BLACK);
+    DrawRectangle(right - thickLen, cy - 2, thickLen, 4, BLACK);
+    DrawRectangle(cx - 2, bot - thickLen, 4, thickLen, BLACK);
+    for (int k = 1; k <= 4; k++) {
+        int off = (int)(r * 0.10f * k);
+        DrawRectangle(cx + off, cy - 5, 1, 11, BLACK);
+        DrawRectangle(cx - off, cy - 5, 1, 11, BLACK);
+        DrawRectangle(cx - 5, cy + off, 11, 1, BLACK);
+        DrawRectangle(cx - 5, cy - off, 11, 1, BLACK);
+    }
+    DrawCircle(cx, cy, 2.2f, (Color){238, 54, 150, 230});
+    DrawCircleLines(cx, cy, r, (Color){20, 20, 28, 255});
+    DrawCircleLines(cx, cy, r - 2.0f, (Color){60, 214, 240, 90});
+    TextInk(zoom == 2 ? "2X" : "1X", cx + (int)(r * 0.58f), cy + (int)(r * 0.58f), 20, (Color){60, 214, 240, 240});
+}
+
 void Hud_Draw(const Player *p, const World *w, const GameConfig *cfg, Camera3D cam) {
     int W = GetScreenWidth(), H = GetScreenHeight();
     const WeaponDef *d = Arsenal_Current(&p->arsenal);
@@ -65,9 +110,11 @@ void Hud_Draw(const Player *p, const World *w, const GameConfig *cfg, Camera3D c
         DrawText(e->def->name, (int)sp.x - tw / 2, (int)sp.y - 14, 12, (Color){255, 255, 255, 200});
     }
 
-    /* mira dinamica */
+    /* mira dinamica / mira telescopica */
     int cx = W / 2, cy = H / 2;
-    if (d && d->kind == WK_HITSCAN) {
+    if (d && d->scope && p->arsenal.scopeZoom > 0) {
+        DrawScope(W, H, p->arsenal.scopeZoom);
+    } else if (d && d->kind == WK_HITSCAN) {
         float inacc = Arsenal_Inaccuracy(&p->arsenal, p);
         float gap = 4.0f + tanf(inacc) * (H * 0.5f) / tanf(cfg->video.fov * 0.5f * DEG2RAD);
         Color c = R_PAPER;
@@ -100,7 +147,8 @@ void Hud_Draw(const Player *p, const World *w, const GameConfig *cfg, Camera3D c
     /* arma + municion */
     Tag(W - 250, H - 74, 230, 54);
     if (d) {
-        DrawText(d->name, W - 238, H - 62, 20, ACCENT);
+        int nfs = MeasureText(d->name, 20) > 100 ? 16 : 20;
+        DrawText(d->name, W - 238, H - 62 + (20 - nfs) / 2, nfs, ACCENT);
         if (d->kind == WK_HITSCAN && it) {
             Color mc = it->mag <= d->mag / 4 ? ACCENT : R_INK;
             DrawText(TextFormat("%d", it->mag), W - 130, H - 70, 42, mc);
@@ -122,7 +170,7 @@ void Hud_Draw(const Player *p, const World *w, const GameConfig *cfg, Camera3D c
     }
 
     DrawRadar(p, w, W);
-    DrawText(TextFormat("%s   |   KILLS %d   DEATHS %d", w->map.name, p->kills, p->deaths), 12, 10, 18, (Color){255, 255, 255, 220});
+    DrawText(TextFormat("%s   |   KILLS %d   DEATHS %d   |   [B] TIENDA", w->map.name, p->kills, p->deaths), 12, 10, 18, (Color){255, 255, 255, 220});
     if (cfg->video.show_fps) DrawFPS(12, 34);
 
     for (int i = 0; i < FEED_MAX; i++) {

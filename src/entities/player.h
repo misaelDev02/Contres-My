@@ -26,5 +26,6 @@ void Player_Update(Player *p, struct World *w, const GameConfig *cfg, float dt);
 void Player_Damage(Player *p, float dmg);
 Vector3 Player_Eye(const Player *p);     /* posicion del ojo (sin bob) */
 Vector3 Player_Look(const Player *p);    /* direccion de mira (con retroceso) */
+float Player_Fov(const Player *p, const GameConfig *cfg);
 void Player_Camera(const Player *p, const GameConfig *cfg, Camera3D *cam);
 #endif

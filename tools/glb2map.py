@@ -28,6 +28,7 @@ ap.add_argument('--skip', default='human')
 ap.add_argument('--min-h', type=float, default=0.15, help='altura minima para ser solido')
 ap.add_argument('--enemy-spawns', type=int, default=8)
 ap.add_argument('--title', default=None)
+ap.add_argument('--head', type=float, default=1.9, help='altura libre minima (m) para pasar por debajo de un dintel')
 a = ap.parse_args()
 name = a.name or os.path.splitext(os.path.basename(a.glb))[0][:20]
 skips = [s.strip().lower() for s in a.skip.split(',') if s.strip()]
@@ -127,9 +128,11 @@ print(f'{name}.msh: {len(V)} triangulos (de {len(T)}), materiales {names}')
 cell = a.cell
 nx = int(math.ceil((mx[0] - mn[0]) / cell)) + 1; nz = int(math.ceil((mx[2] - mn[2]) / cell)) + 1
 x0, z0 = -(nx * cell) / 2, -(nz * cell) / 2
-H = np.zeros((nz, nx)); COV = np.zeros((nz, nx))
+H = np.zeros((nz, nx)); COV = np.zeros((nz, nx)); LO = np.full((nz, nx), np.inf)
+Vn = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); Vn /= np.maximum(np.linalg.norm(Vn, axis=1), 1e-12)[:, None]
+HORIZ = np.abs(Vn[:, 1]) > 0.9
 SUB = 4
-for t in V:
+for ti, t in enumerate(V):
     p0, p1, p2 = t
     d = (p1[2] - p2[2]) * (p0[0] - p2[0]) + (p2[0] - p1[0]) * (p0[2] - p2[2])
     if abs(d) < 1e-9: continue                       # cara vertical: su tapa horizontal la cubre
@@ -144,6 +147,7 @@ for t in V:
     ins = (l1 >= -1e-6) & (l2 >= -1e-6) & (l3 >= -1e-6)
     if not ins.any(): continue
     Y = l1 * p0[1] + l2 * p1[1] + l3 * p2[1]
+    Ylo = np.where(ins, Y, np.inf)
     Y = np.where(ins, Y, 0)
     # reducir sub-muestras a celdas
     h, w = Y.shape
@@ -151,20 +155,25 @@ for t in V:
     ymax = Yc.max((1, 3)); cov = Ic.sum((1, 3)) / SUB ** 2
     sl = (slice(iz0, iz0 + h // SUB), slice(ix0, ix0 + w // SUB))
     H[sl] = np.maximum(H[sl], np.where(cov > 0, ymax, 0)); COV[sl] = np.maximum(COV[sl], cov)
+    if HORIZ[ti]:
+        ymin = Ylo.reshape(h // SUB, SUB, w // SUB, SUB).min((1, 3))
+        LO[sl] = np.minimum(LO[sl], np.where(cov > 0, ymin, np.inf))
 
 Hq = np.where((H >= a.min_h) & (COV >= 0.12), np.round(H / 0.05) * 0.05, 0.0)
 solid = Hq > 0
+Bq = np.where(solid & (LO >= a.head) & (Hq > LO + 0.05), np.round(LO / 0.05) * 0.05, 0.0)
 boxes, done = [], np.zeros_like(solid)
 for iz in range(nz):
     for ix in range(nx):
         if not solid[iz, ix] or done[iz, ix]: continue
-        h = Hq[iz, ix]; w = 1
-        while ix + w < nx and solid[iz, ix + w] and not done[iz, ix + w] and Hq[iz, ix + w] == h: w += 1
+        h = Hq[iz, ix]; b = Bq[iz, ix]; w = 1
+        while ix + w < nx and solid[iz, ix + w] and not done[iz, ix + w] and Hq[iz, ix + w] == h and Bq[iz, ix + w] == b: w += 1
         d_ = 1
-        while iz + d_ < nz and all(solid[iz + d_, ix + k] and not done[iz + d_, ix + k] and Hq[iz + d_, ix + k] == h for k in range(w)): d_ += 1
+        while iz + d_ < nz and all(solid[iz + d_, ix + k] and not done[iz + d_, ix + k] and Hq[iz + d_, ix + k] == h and Bq[iz + d_, ix + k] == b for k in range(w)): d_ += 1
         done[iz:iz + d_, ix:ix + w] = True
-        boxes.append((x0 + (ix + w / 2) * cell, z0 + (iz + d_ / 2) * cell, w * cell, h, d_ * cell))
+        boxes.append((x0 + (ix + w / 2) * cell, b, z0 + (iz + d_ / 2) * cell, w * cell, h - b, d_ * cell))
 print(f'colision: {len(boxes)} cajas ({solid.sum()} celdas solidas de {solid.size})')
+solid = solid & (Bq == 0)
 
 # ---------------- spawns ----------------
 def clearance(r):
@@ -200,6 +209,6 @@ L += [f'spawn {x:.2f} {z:.2f}' for x, z in sp] + ['']
 for n_ in names:
     r, g, b = pal.get(n_, (180, 180, 190)); L.append(f'mat {n_} {r} {g} {b}')
 L += ['', f'model {name}.msh', '']
-L += [f'cbox {x:.2f} 0 {z:.2f} {sx:.2f} {h:.2f} {sz:.2f}' for x, z, sx, h, sz in boxes]
+L += [f'cbox {x:.2f} {b:.2f} {z:.2f} {sx:.2f} {h:.2f} {sz:.2f}' for x, b, z, sx, h, sz in boxes]
 open(os.path.join(a.out, name + '.map'), 'w').write('\n'.join(L) + '\n')
 print(f'{name}.map listo. jugador en ({px:.1f},{pz:.1f}), {len(sp)} spawns de enemigos')

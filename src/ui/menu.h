@@ -4,23 +4,24 @@
  * recibe la config y la lista de mapas, y devuelve un MenuEvent. */
 #include "util.h"
 #include "config.h"
+#include "weapon.h"
 
-typedef enum { MENU_MAIN, MENU_PAUSE, MENU_MAPS, MENU_SETTINGS } MenuScreen;
+typedef enum { MENU_MAIN, MENU_PAUSE, MENU_MAPS, MENU_SETTINGS, MENU_SHOP } MenuScreen;
 
 typedef enum {
     MEV_NONE, MEV_PLAY, MEV_RESUME, MEV_RESTART, MEV_LOAD_MAP,
-    MEV_TO_MAIN, MEV_SAVE_SETTINGS, MEV_QUIT
+    MEV_TO_MAIN, MEV_SAVE_SETTINGS, MEV_BUY_WEAPON, MEV_QUIT
 } MenuEvent;
 
 typedef struct Menu {
     MenuScreen screen;   /* pantalla actual */
     MenuScreen root;     /* MENU_MAIN o MENU_PAUSE: a donde se vuelve */
     int sel, itemCount, drag;
-    int arg;             /* MEV_LOAD_MAP: indice del mapa elegido */
+    int arg;             /* MEV_LOAD_MAP: indice del mapa; MEV_BUY_WEAPON: indice de arma */
     bool justOpened;     /* evita que el mismo ESC que abre la pausa la cierre */
     bool videoDirty;     /* fullscreen/vsync cambiaron: Game los aplica fuera del dibujo */
 } Menu;
 
 void Menu_Open(Menu *m, MenuScreen root);
-MenuEvent Menu_Draw(Menu *m, GameConfig *cfg, char (*mapNames)[64], int mapCount, int curMap);
+MenuEvent Menu_Draw(Menu *m, GameConfig *cfg, char (*mapNames)[64], int mapCount, int curMap, const Arsenal *arsenal);
 #endif

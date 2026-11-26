@@ -32,6 +32,8 @@ int Weapons_Load(const char *path) {
         d->automatic = Ini_Bool(s, "automatic", false);
         d->tracer = Ini_Bool(s, "tracer", true);
         d->muzzle = Ini_Bool(s, "muzzle", true);
+        d->scope = Ini_Bool(s, "scope", false);
+        d->pump = Ini_Bool(s, "pump", false);
         d->damage = Ini_Float(s, "damage", 20);
         d->damage_alt = Ini_Float(s, "damage_alt", d->damage);
         d->range = Ini_Float(s, "range", 60);
@@ -46,6 +48,7 @@ int Weapons_Load(const char *path) {
         d->reload_time = Ini_Float(s, "reload_time", 2.0f);
         d->equip_time = Ini_Float(s, "equip_time", 0.45f);
         d->spread = Ini_Float(s, "spread", 0.3f) * DEG2RAD;
+        d->spread_unscoped = Ini_Float(s, "spread_unscoped", Ini_Float(s, "spread", 0.3f)) * DEG2RAD;
         d->spread_move = Ini_Float(s, "spread_move", 2.0f) * DEG2RAD;
         d->spread_air = Ini_Float(s, "spread_air", 3.0f) * DEG2RAD;
         d->spread_shot = Ini_Float(s, "spread_shot", 0.4f) * DEG2RAD;
@@ -56,11 +59,16 @@ int Weapons_Load(const char *path) {
         d->pellets = Ini_Int(s, "pellets", 1);
         d->headshot_mult = Ini_Float(s, "headshot_mult", 4.0f);
         d->move_mult = Ini_Float(s, "move_mult", 1.0f);
+        d->zoom_fov1 = Ini_Float(s, "zoom_fov1", 36.0f);
+        d->zoom_fov2 = Ini_Float(s, "zoom_fov2", 14.0f);
     }
     Ini_Free(&ini);
     TraceLog(LOG_INFO, "WEAPONS: %d armas cargadas", defCount);
     return defCount;
 }
+
+int Weapons_Count(void) { return defCount; }
+const WeaponDef *Weapons_At(int index) { return (index >= 0 && index < defCount) ? &defs[index] : NULL; }
 
 const WeaponDef *Weapons_Find(const char *id) {
     for (int i = 0; i < defCount; i++) if (!strcmp(defs[i].id, id)) return &defs[i];
@@ -70,10 +78,41 @@ const WeaponDef *Weapons_Find(const char *id) {
 /* ================= arsenal ================= */
 void Arsenal_Init(Arsenal *a) { memset(a, 0, sizeof *a); a->phase = PH_READY; }
 
+void Arsenal_ClearScope(Arsenal *a) { a->scopeZoom = 0; a->rezoom = 0; }
+
 bool Arsenal_Give(Arsenal *a, const WeaponDef *def) {
     if (!def || a->count >= ARSENAL_MAX) return false;
     for (int i = 0; i < a->count; i++) if (a->items[i].def == def) return false;
     a->items[a->count++] = (WeaponItem){def, def->mag, def->reserve};
+    return true;
+}
+
+static void EquipIndex(Arsenal *a, int index) {
+    a->current = index;
+    a->phase = PH_EQUIP; a->t = 0; a->dur = a->items[index].def->equip_time;
+    a->cooldown = 0.1f; a->kick = 0; a->heat = 0;
+    Arsenal_ClearScope(a);
+}
+
+bool Arsenal_EquipOrReplace(Arsenal *a, const WeaponDef *def) {
+    if (!def) return false;
+    for (int i = 0; i < a->count; i++) {
+        if (a->items[i].def == def) {
+            a->items[i].mag = def->mag;
+            a->items[i].reserve = def->reserve;
+            EquipIndex(a, i);
+            return true;
+        }
+    }
+    for (int i = 0; i < a->count; i++) {
+        if (a->items[i].def->slot == def->slot) {
+            a->items[i] = (WeaponItem){def, def->mag, def->reserve};
+            EquipIndex(a, i);
+            return true;
+        }
+    }
+    if (!Arsenal_Give(a, def)) return false;
+    EquipIndex(a, a->count - 1);
     return true;
 }
 
@@ -82,9 +121,7 @@ WeaponItem *Arsenal_CurrentItem(Arsenal *a) { return a->count ? &a->items[a->cur
 
 void Arsenal_Select(Arsenal *a, int index) {
     if (index < 0 || index >= a->count || index == a->current) return;
-    a->current = index;
-    a->phase = PH_EQUIP; a->t = 0; a->dur = a->items[index].def->equip_time;
-    a->cooldown = 0.1f; a->kick = 0; a->heat = 0;
+    EquipIndex(a, index);
 }
 
 static void SelectSlot(Arsenal *a, int slot) {
@@ -98,12 +135,14 @@ float Arsenal_Inaccuracy(const Arsenal *a, const Player *p) {
     const WeaponDef *d = Arsenal_Current(a);
     if (!d || d->kind == WK_MELEE) return 0;
     float hs = sqrtf(p->vel.x * p->vel.x + p->vel.z * p->vel.z) / (p->runSpeed > 0 ? p->runSpeed : 1);
-    float v = d->spread + Clamp(hs, 0, 1) * d->spread_move + a->heat;
+    float base = (d->scope && a->scopeZoom == 0) ? d->spread_unscoped : d->spread;
+    float v = base + Clamp(hs, 0, 1) * d->spread_move + a->heat;
     if (!p->onGround) v += d->spread_air;
     return v;
 }
 
 static void StartReload(Arsenal *a, const WeaponDef *d) {
+    Arsenal_ClearScope(a);
     a->phase = PH_RELOAD; a->t = 0; a->dur = d->reload_time;
     Audio_Play(d->sfx_reload, 0.7f, 1.0f);
 }
@@ -114,6 +153,10 @@ static void FireHitscan(Arsenal *a, WeaponItem *it, const WeaponDef *d, Player *
     a->cooldown = d->rate;
     a->kick = 1.0f;
     float inacc = Arsenal_Inaccuracy(a, p);
+    if (d->scope && a->scopeZoom > 0) {
+        a->rezoom = a->scopeZoom;
+        a->scopeZoom = 0;
+    }
     Vector3 eye = Player_Eye(p), fwd = Player_Look(p);
     Vector3 right = Vector3Normalize(Vector3CrossProduct(fwd, (Vector3){0, 1, 0}));
     Vector3 up = Vector3CrossProduct(right, fwd);
@@ -138,6 +181,7 @@ static void BeginMelee(Arsenal *a, const WeaponDef *d, int mode) {
 
 void Arsenal_Update(Arsenal *a, Player *p, World *w, float dt) {
     if (!a->count) return;
+    bool wasCooling = a->cooldown > 0;
     a->cooldown = fmaxf(0, a->cooldown - dt);
     a->kick = fmaxf(0, a->kick - dt * 9.0f);
     {
@@ -152,6 +196,12 @@ void Arsenal_Update(Arsenal *a, Player *p, World *w, float dt) {
 
     const WeaponDef *d = Arsenal_Current(a);
     WeaponItem *it = Arsenal_CurrentItem(a);
+
+    if (wasCooling && a->cooldown <= 0 && a->phase == PH_READY && d->scope && a->rezoom > 0 && it->mag > 0) {
+        a->scopeZoom = a->rezoom;
+        a->rezoom = 0;
+        Audio_Play("zoom", 0.55f, a->scopeZoom == 2 ? 1.15f : 1.0f);
+    }
 
     switch (a->phase) {
     case PH_EQUIP:
@@ -182,16 +232,25 @@ void Arsenal_Update(Arsenal *a, Player *p, World *w, float dt) {
             if (Input_Down(ACT_FIRE)) BeginMelee(a, d, 1);
             else if (Input_Down(ACT_ALT_FIRE)) BeginMelee(a, d, 2);
         } else {
+            if (d->scope && Input_Pressed(ACT_ALT_FIRE)) {
+                if (a->cooldown > 0) {
+                    a->rezoom = a->rezoom ? 0 : 1;
+                } else {
+                    a->scopeZoom = (a->scopeZoom + 1) % 3;
+                    Audio_Play("zoom", 0.55f, a->scopeZoom == 2 ? 1.15f : (a->scopeZoom == 1 ? 1.0f : 0.85f));
+                }
+            }
             bool want = d->automatic ? Input_Down(ACT_FIRE) : Input_Pressed(ACT_FIRE);
             if (want && a->cooldown <= 0) {
                 if (it->mag > 0) FireHitscan(a, it, d, p, w);
                 else if (it->reserve > 0) StartReload(a, d);
-                else { a->cooldown = 0.3f; Audio_Play("dry_fire", 0.6f, 1.0f); }
+                else { Arsenal_ClearScope(a); a->cooldown = 0.3f; Audio_Play("dry_fire", 0.6f, 1.0f); }
             }
             if (a->phase == PH_READY && Input_Pressed(ACT_RELOAD) && it->mag < d->mag && it->reserve > 0)
                 StartReload(a, d);
         }
         if (a->phase == PH_READY && Input_Pressed(ACT_INSPECT)) {
+            Arsenal_ClearScope(a);
             a->phase = PH_INSPECT;
             a->t = 0;
             a->dur = (d->kind == WK_MELEE) ? 2.4f : 2.8f;
@@ -224,6 +283,8 @@ void Arsenal_DrawView(const Arsenal *a, const Player *p) {
     v.attackMode = a->phase == PH_ATTACK ? a->mode : 0;
     v.attackU = a->phase == PH_ATTACK ? Clamp(th / a->dur, 0, 1) : 0;
     v.inspectU = a->phase == PH_INSPECT ? Clamp(th / a->dur, 0, 1) : -1.0f;
+    v.boltU = ((d->scope || d->pump) && a->phase == PH_READY && a->cooldown > 0 && d->rate > 0.2f)
+                  ? Clamp(Held(d->rate - a->cooldown) / d->rate, 0, 1) : -1.0f;
     v.bob = p->bob; v.moveAmt = p->moveAmt; v.swayX = p->swayX; v.swayY = p->swayY; v.time = p->time;
     v.muzzle = d->muzzle;
     ViewModels_Draw(fn, &v);

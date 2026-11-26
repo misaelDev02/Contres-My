@@ -10,7 +10,7 @@
 
 #define MAX_MAPS 16
 
-typedef enum { GS_MENU, GS_PLAYING, GS_PAUSED } GameState;
+typedef enum { GS_MENU, GS_PLAYING, GS_PAUSED, GS_SHOP } GameState;
 
 typedef struct Game {
     GameConfig cfg;

@@ -11,7 +11,7 @@ static bool skipMouse;
 static float wheel;
 
 static const char *ACTION_NAMES[ACT_COUNT] = {
-    "forward", "back", "left", "right", "jump", "walk", "fire", "alt_fire", "reload", "inspect",
+    "forward", "back", "left", "right", "jump", "walk", "fire", "alt_fire", "reload", "inspect", "shop",
     "slot1", "slot2", "slot3", "slot4", "next_weapon", "prev_weapon",
     "restart", "reload_data", "next_map", "pause"};
 
@@ -47,6 +47,7 @@ void Input_Init(void) {
     binds[ACT_FIRE] = (Binding){true, MOUSE_BUTTON_LEFT};
     binds[ACT_ALT_FIRE] = (Binding){true, MOUSE_BUTTON_RIGHT};
     binds[ACT_RELOAD] = (Binding){false, KEY_R};   binds[ACT_INSPECT] = (Binding){false, KEY_T};
+    binds[ACT_SHOP] = (Binding){false, KEY_B};
     binds[ACT_SLOT1] = (Binding){false, KEY_ONE};  binds[ACT_SLOT2] = (Binding){false, KEY_TWO};
     binds[ACT_SLOT3] = (Binding){false, KEY_THREE}; binds[ACT_SLOT4] = (Binding){false, KEY_FOUR};
     binds[ACT_NEXT_WEAPON] = (Binding){false, KEY_E}; binds[ACT_PREV_WEAPON] = (Binding){false, KEY_Q};

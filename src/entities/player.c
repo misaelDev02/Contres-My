@@ -55,11 +55,15 @@ void Player_Update(Player *p, World *w, const GameConfig *cfg, float dt) {
 
     const Map *map = &w->map;
     const WeaponDef *wd = Arsenal_Current(&p->arsenal);
+    float fov = Player_Fov(p, cfg);
+    float sensScale = (p->arsenal.scopeZoom > 0 && cfg->video.fov > 1.0f)
+                          ? tanf(fov * 0.5f * DEG2RAD) / tanf(cfg->video.fov * 0.5f * DEG2RAD)
+                          : 1.0f;
 
     /* mirar */
     Vector2 md = Input_MouseDelta();
-    p->yaw += md.x * cfg->input.sensitivity;
-    p->pitch -= md.y * cfg->input.sensitivity * (cfg->input.invert_y ? -1.0f : 1.0f);
+    p->yaw += md.x * cfg->input.sensitivity * sensScale;
+    p->pitch -= md.y * cfg->input.sensitivity * sensScale * (cfg->input.invert_y ? -1.0f : 1.0f);
     p->pitch = Clamp(p->pitch, -1.5f, 1.5f);
     float decay = expf(-p->punchRecover * dt);
     p->punch.x *= decay; p->punch.y *= decay;
@@ -72,7 +76,8 @@ void Player_Update(Player *p, World *w, const GameConfig *cfg, float dt) {
     float wl = Vector3Length(wish);
     if (wl > 0.001f) wish = Vector3Scale(wish, 1.0f / wl);
 
-    float speed = (Input_Down(ACT_WALK) ? cfg->player.speed_walk : cfg->player.speed_run) * (wd ? wd->move_mult : 1.0f);
+    float moveMult = (wd ? wd->move_mult : 1.0f) * (p->arsenal.scopeZoom > 0 ? 0.65f : 1.0f);
+    float speed = (Input_Down(ACT_WALK) ? cfg->player.speed_walk : cfg->player.speed_run) * moveMult;
     float ctrl = p->onGround ? cfg->player.accel_ground : cfg->player.accel_air;
     float k = fminf(1.0f, ctrl * dt);
     p->vel.x += (wish.x * speed - p->vel.x) * k;
@@ -106,13 +111,21 @@ void Player_Update(Player *p, World *w, const GameConfig *cfg, float dt) {
     Arsenal_Update(&p->arsenal, p, w, dt);
 }
 
+float Player_Fov(const Player *p, const GameConfig *cfg) {
+    const WeaponDef *wd = Arsenal_Current(&p->arsenal);
+    if (wd && wd->scope && p->arsenal.scopeZoom > 0)
+        return (p->arsenal.scopeZoom == 2) ? wd->zoom_fov2 : wd->zoom_fov1;
+    return cfg->video.fov;
+}
+
 void Player_Camera(const Player *p, const GameConfig *cfg, Camera3D *cam) {
-    float h = p->eyeH + sinf(p->bob * 2.0f) * 0.035f * p->moveAmt;
+    float bobAmp = (p->arsenal.scopeZoom > 0) ? 0.008f : 0.035f;
+    float h = p->eyeH + sinf(p->bob * 2.0f) * bobAmp * p->moveAmt;
     if (p->dead) h = Lerp(p->eyeH, 0.35f, fminf(p->deadT * 2.5f, 1.0f));
     Vector3 eye = V3(p->pos.x, p->pos.y + h, p->pos.z);
     cam->position = eye;
     cam->target = Vector3Add(eye, Player_Look(p));
     cam->up = V3(0, 1, 0);
-    cam->fovy = cfg->video.fov;
+    cam->fovy = Player_Fov(p, cfg);
     cam->projection = CAMERA_PERSPECTIVE;
 }

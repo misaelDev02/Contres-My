@@ -5,7 +5,7 @@
 typedef struct ViewAnim {
     float equip, kick, reload;
     int   attackMode;
-    float attackU, inspectU;
+    float attackU, inspectU, boltU;
     float bob, moveAmt, swayX, swayY, time;
     bool  muzzle;
     int   shot;        /* NUEVO: contador de disparos */

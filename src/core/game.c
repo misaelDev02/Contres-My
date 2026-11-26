@@ -29,8 +29,8 @@ static bool LoadMap(Game *g, const char *name) {
 static void Restart(Game *g) {
     Player_Reset(&g->player, &g->world.map, &g->cfg);
     if (g->forceWeapon) {
-        for (int i = 0; i < g->player.arsenal.count; i++)
-            if (!strcmp(g->player.arsenal.items[i].def->id, g->forceWeapon)) g->player.arsenal.current = i;
+        const WeaponDef *fw = Weapons_Find(g->forceWeapon);
+        if (fw) Arsenal_EquipOrReplace(&g->player.arsenal, fw);
     }
     Enemies_Reset(&g->world.enemies, &g->world.map, &g->cfg, g->player.pos);
     Renderer_SetFog(g->world.map.sky, g->world.map.fogNear, g->world.map.fogFar);
@@ -91,9 +91,17 @@ static void SetPlaying(Game *g) {
 }
 
 static void SetPaused(Game *g) {
+    Arsenal_ClearScope(&g->player.arsenal);
     g->state = GS_PAUSED;
     EnableCursor();
     Menu_Open(&g->menu, MENU_PAUSE);
+}
+
+static void SetShop(Game *g) {
+    Arsenal_ClearScope(&g->player.arsenal);
+    g->state = GS_SHOP;
+    EnableCursor();
+    Menu_Open(&g->menu, MENU_SHOP);
 }
 
 static void SetMainMenu(Game *g) {
@@ -121,6 +129,16 @@ static void HandleMenuEvent(Game *g, MenuEvent ev) {
         break;
     case MEV_TO_MAIN:       SetMainMenu(g); break;
     case MEV_SAVE_SETTINGS: SaveSettings(g); break;
+    case MEV_BUY_WEAPON: {
+        const WeaponDef *wd = Weapons_At(g->menu.arg);
+        if (wd) {
+            Arsenal_EquipOrReplace(&g->player.arsenal, wd);
+            Audio_Play("buy", 0.7f, 1.0f);
+            Hud_Push(TextFormat("Equipaste %s", wd->name));
+        }
+        SetPlaying(g);
+        break;
+    }
     case MEV_QUIT:          g->quit = true; break;
     case MEV_NONE:          break;
     }
@@ -197,7 +215,7 @@ static void DrawScene(Game *g, Camera3D *cam, Camera3D *vcam, bool menuBg, bool 
     if (!menuBg) Enemies_Draw(&g->world.enemies);
     if (withFx && !menuBg) Fx_Draw();
     Renderer_EndWorld();
-    if (!menuBg && !g->player.dead) {
+    if (!menuBg && !g->player.dead && g->player.arsenal.scopeZoom == 0) {
         Renderer_BeginViewmodel(vcam);
         Arsenal_DrawView(&g->player.arsenal, &g->player);
         Renderer_EndViewmodel();
@@ -229,7 +247,7 @@ static MenuEvent Draw(Game *g, bool lastFrame) {
     if (!menuBg) Hud_Draw(&g->player, &g->world, &g->cfg, cam);
 
     MenuEvent ev = MEV_NONE;
-    if (g->state != GS_PLAYING) ev = Menu_Draw(&g->menu, &g->cfg, g->mapFiles, g->mapCount, g->mapIndex);
+    if (g->state != GS_PLAYING) ev = Menu_Draw(&g->menu, &g->cfg, g->mapFiles, g->mapCount, g->mapIndex, &g->player.arsenal);
 
     if (lastFrame && g->shotPath) { rlDrawRenderBatchActive(); TakeScreenshot(g->shotPath); }
     EndDrawing();
@@ -245,6 +263,7 @@ void Game_Run(Game *g) {
 
         if (g->state == GS_PLAYING) {
             if (Input_Pressed(ACT_PAUSE)) SetPaused(g);
+            else if (Input_Pressed(ACT_SHOP) && !g->player.dead) SetShop(g);
             else Update(g, dt);
         } else if (Input_Pressed(ACT_RELOAD_DATA)) {
             ReloadData(g);

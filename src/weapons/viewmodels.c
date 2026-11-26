@@ -507,12 +507,526 @@ static void VM_Ak47(const ViewAnim *a) {
     rlPopMatrix();
 }
 
+/* =====================================================================
+ *  DESERT EAGLE (Pistola pesada)
+ * ===================================================================== */
+static const Key DEAGLE_RELOAD[] = {
+    {0.00f, { 0.000f,  0.000f, 0.000f,   0,   0,   0}},
+    {0.12f, { 0.015f,  0.020f, 0.035f,   0,   6,  -4}},
+    {0.26f, {-0.070f,  0.030f, 0.070f,  14, -10, -28}},
+    {0.46f, {-0.080f,  0.040f, 0.080f,  16, -12, -34}},
+    {0.68f, {-0.065f,  0.025f, 0.065f,  12,  -9, -26}},
+    {0.80f, {-0.030f,  0.015f, 0.040f,   5,  -4, -12}},
+    {0.92f, { 0.005f,  0.012f, -0.008f,  0,   3,   2}},
+    {1.00f, { 0.000f,  0.000f, 0.000f,   0,   0,   0}},
+};
+static const Key DEAGLE_INSPECT[] = {
+    {0.00f, { 0.00f,  0.00f, 0.00f,   0,   0,   0}},
+    {0.12f, { 0.02f, -0.03f, 0.05f,   5,   8, -10}},
+    {0.28f, {-0.14f,  0.10f, 0.11f, -52,  14,  30}},
+    {0.46f, {-0.15f,  0.13f, 0.12f, -35,  22, 185}},
+    {0.64f, {-0.14f,  0.12f, 0.11f,  30,  16, 350}},
+    {0.80f, {-0.12f,  0.08f, 0.10f,  58,   8, 372}},
+    {0.92f, { 0.02f, -0.02f, 0.02f,  -4,  -3, 356}},
+    {1.00f, { 0.00f,  0.00f, 0.00f,   0,   0, 360}},
+};
+
+static void VM_Deagle(const ViewAnim *a) {
+    Pose p = {0.20f, -0.20f, -0.50f, 2.0f, 1.0f, 0.0f, -0.10f};
+    Pose_Common(&p, a, true, DEAGLE_RELOAD, (int)(sizeof DEAGLE_RELOAD / sizeof DEAGLE_RELOAD[0]),
+                DEAGLE_INSPECT, (int)(sizeof DEAGLE_INSPECT / sizeof DEAGLE_INSPECT[0]));
+    p.pit += a->kick * a->kick * 6.5f;   /* patada extra de calibre .50 */
+
+    Color silver = {184, 192, 214, 255}, silverHi = {232, 238, 252, 255};
+    Color dark = {30, 32, 48, 255}, frame = {64, 68, 92, 255};
+
+    float u = a->reload, iu = a->inspectU;
+    float back = a->kick * 0.052f;
+    if (u >= 0) back += 0.050f * Pulse(u, 0.76f, 0.90f);
+    if (iu >= 0) back += 0.036f * Pulse(iu, 0.72f, 0.84f);
+    float magDy = 0.0f;
+    if (u >= 0) {
+        if (u > 0.28f && u < 0.42f) magDy = -0.20f * Smooth01((u - 0.28f) / 0.14f);
+        else if (u >= 0.42f && u < 0.64f) magDy = -0.20f * (1.0f - Smooth01((u - 0.42f) / 0.22f));
+    }
+
+    Pose_Push(&p);
+    /* antebrazo */
+    rlPushMatrix(); rlTranslatef(0, -0.08f, 0.04f); rlRotatef(35, 1, 0, 0);
+    Forearm(0.60f, 0.088f);
+    rlPopMatrix();
+
+    /* cargador */
+    if (magDy < -0.001f || u < 0.28f || u > 0.64f) {
+        rlPushMatrix(); rlTranslatef(0, -0.032f, -0.005f); rlRotatef(-16, 1, 0, 0);
+        Box(0, -0.058f + magDy, 0, 0.030f, 0.115f, 0.046f, dark);
+        Box(0, -0.118f + magDy, 0, 0.040f, 0.014f, 0.056f, K_GOLD);
+        rlPopMatrix();
+    }
+    /* armazon inferior */
+    Box(0, -0.010f, -0.115f, 0.036f, 0.034f, 0.24f, frame);
+    /* canon fijo robusto con riel superior */
+    Box(0, 0.025f, -0.195f, 0.038f, 0.040f, 0.20f, silver);
+    Box(0, 0.048f, -0.195f, 0.026f, 0.008f, 0.20f, silverHi);
+    for (int i = 0; i < 6; i++) Box(0, 0.054f, -0.115f - i * 0.028f, 0.022f, 0.004f, 0.012f, dark);
+    for (int s = -1; s <= 1; s += 2) {
+        Box(s * 0.0196f, 0.026f, -0.195f, 0.0016f, 0.006f, 0.17f, K_GOLD);
+        Box(s * 0.0196f, 0.034f, -0.275f, 0.0016f, 0.010f, 0.020f, dark);   /* compensador */
+    }
+    Cyl(0, 0.026f, -0.296f, 0, 0.026f, -0.297f, 0.009f, 0.009f, 8, R_INK);  /* boca */
+    /* corredera trasera pesada */
+    Box(0, 0.025f, -0.038f + back, 0.040f, 0.042f, 0.135f, silverHi);
+    Box(0, 0.048f, -0.038f + back, 0.026f, 0.008f, 0.135f, silver);
+    for (int s = -1; s <= 1; s += 2) {
+        Box(s * 0.0205f, 0.024f, -0.075f + back, 0.0016f, 0.016f, 0.052f, dark);   /* eyeccion */
+        for (int i = 0; i < 6; i++)
+            Box(s * 0.0205f, 0.024f, 0.002f + back + i * 0.009f, 0.0016f, 0.030f, 0.004f, dark);
+        Box(s * 0.0205f, 0.036f, -0.010f + back, 0.0024f, 0.010f, 0.022f, K_MAGENTA);   /* seguro */
+    }
+    /* miras luminosas */
+    Box(0, 0.056f, -0.285f, 0.007f, 0.012f, 0.010f, dark);
+    Ball(0, 0.063f, -0.285f, 0.0038f, K_CYAN);
+    Box(-0.009f, 0.055f, 0.022f + back, 0.006f, 0.010f, 0.010f, dark);
+    Box( 0.009f, 0.055f, 0.022f + back, 0.006f, 0.010f, 0.010f, dark);
+    Ball(-0.009f, 0.061f, 0.022f + back, 0.0030f, K_CYAN);
+    Ball( 0.009f, 0.061f, 0.022f + back, 0.0030f, K_CYAN);
+    Box(0, 0.042f, 0.035f, 0.009f, 0.014f, 0.016f, dark);   /* martillo */
+    /* guardamonte + gatillo */
+    Box(0, -0.038f, -0.085f, 0.010f, 0.007f, 0.058f, dark);
+    Box(0, -0.026f, -0.112f, 0.010f, 0.026f, 0.007f, dark);
+    Box(0, -0.025f, -0.074f, 0.006f, 0.020f, 0.007f, K_GOLD);
+    /* empunadura */
+    rlPushMatrix(); rlTranslatef(0, -0.032f, -0.005f); rlRotatef(-16, 1, 0, 0);
+    Box(0, -0.054f, 0, 0.036f, 0.116f, 0.052f, dark);
+    for (int s = -1; s <= 1; s += 2) {
+        Box(s * 0.0185f, -0.052f, 0.002f, 0.002f, 0.085f, 0.038f, frame);
+        Box(s * 0.0196f, -0.052f, 0.002f, 0.0014f, 0.062f, 0.006f, K_MAGENTA);
+    }
+    rlPopMatrix();
+    /* mano */
+    Box(0, -0.060f, 0.014f, 0.066f, 0.088f, 0.064f, K_GLOVE);
+    Fingers(0, -0.040f, -0.030f, 0.064f, 0.012f, 3, -0.020f, -0.001f);
+    Cyl(-0.036f, -0.012f, 0.020f, -0.032f, -0.022f, -0.062f, 0.012f, 0.010f, 6, K_GLOVE);
+    Box(0.034f, -0.042f, 0.020f, 0.004f, 0.060f, 0.004f, K_CUFF);
+
+    if (a->muzzle && a->kick > 0.78f) Flash((Vector3){0, 0.026f, -0.32f}, 0.062f, a);
+    rlPopMatrix();
+}
+
+/* =====================================================================
+ *  FRANCOTIRADOR (AWP)
+ * ===================================================================== */
+static const Key AWP_RELOAD[] = {
+    {0.00f, { 0.000f,  0.000f, 0.000f,  0,   0,   0}},
+    {0.10f, { 0.010f,  0.020f, 0.040f,  2,   4,  -2}},
+    {0.24f, {-0.080f,  0.045f, 0.090f, 12,  -6, -24}},
+    {0.44f, {-0.110f,  0.065f, 0.110f, 15,  -8, -32}},
+    {0.64f, {-0.090f,  0.050f, 0.100f, 12,  -6, -26}},
+    {0.78f, {-0.040f,  0.010f, 0.060f,  7,  -2, -14}},
+    {0.90f, { 0.010f,  0.012f, 0.010f,  2,   3,  -4}},
+    {1.00f, { 0.000f,  0.000f, 0.000f,  0,   0,   0}},
+};
+static const Key AWP_INSPECT[] = {
+    {0.00f, { 0.00f,  0.00f,  0.00f,   0,   0,   0}},
+    {0.10f, { 0.02f, -0.03f,  0.05f,   4,   5,   3}},
+    {0.28f, {-0.16f,  0.12f, -0.14f, -48,  10, -14}},
+    {0.46f, {-0.18f,  0.14f, -0.16f, -56,  12, -18}},
+    {0.62f, {-0.16f,  0.18f, -0.12f, -12,  26,  -4}},
+    {0.76f, {-0.17f,  0.11f, -0.14f,  46,   8,  14}},
+    {0.90f, {-0.06f,  0.03f, -0.04f,  15,   3,   4}},
+    {1.00f, { 0.00f,  0.00f,  0.00f,   0,   0,   0}},
+};
+
+static void VM_Awp(const ViewAnim *a) {
+    Pose p = {0.23f, -0.26f, -0.50f, 1.5f, 0.8f, 0.0f, -0.30f};
+    Pose_Common(&p, a, true, AWP_RELOAD, (int)(sizeof AWP_RELOAD / sizeof AWP_RELOAD[0]),
+                AWP_INSPECT, (int)(sizeof AWP_INSPECT / sizeof AWP_INSPECT[0]));
+
+    Color olive = {58, 108, 86, 255}, oliveHi = {82, 138, 112, 255}, oliveD = {38, 68, 56, 255};
+    Color metal = {70, 76, 102, 255}, metal2 = {112, 120, 150, 255}, dark = {28, 30, 44, 255};
+
+    float u = a->reload, iu = a->inspectU, bu = a->boltU;
+    /* animacion de cerrojo tras disparar (o al final de la recarga) */
+    float boltCycle = (bu >= 0) ? bu : (u >= 0.72f ? (u - 0.72f) / 0.24f : -1.0f);
+    float boltLift = 0.0f, boltBack = 0.0f, rBolt = 0.0f;
+    if (boltCycle >= 0 && boltCycle <= 1.0f) {
+        rBolt = Pulse(boltCycle, 0.08f, 0.96f);
+        p.rol -= 11.0f * rBolt; p.yaw += 5.5f * rBolt; p.ty += 0.012f * rBolt; p.tz += 0.022f * rBolt;
+        if (boltCycle > 0.14f && boltCycle < 0.30f) boltLift = Smooth01((boltCycle - 0.14f) / 0.16f);
+        else if (boltCycle >= 0.30f && boltCycle <= 0.72f) boltLift = 1.0f;
+        else if (boltCycle > 0.72f && boltCycle < 0.88f) boltLift = 1.0f - Smooth01((boltCycle - 0.72f) / 0.16f);
+        if (boltCycle > 0.28f && boltCycle < 0.52f) boltBack = Smooth01((boltCycle - 0.28f) / 0.24f);
+        else if (boltCycle >= 0.52f && boltCycle < 0.74f) boltBack = 1.0f - Smooth01((boltCycle - 0.52f) / 0.22f);
+    }
+    if (iu >= 0) {
+        boltLift = 0.7f * Pulse(iu, 0.52f, 0.74f);
+        boltBack = 0.6f * Pulse(iu, 0.56f, 0.70f);
+    }
+
+    float magDy = 0.0f, magTilt = 0.0f; bool magShow = true;
+    if (u >= 0) {
+        if (u > 0.22f && u < 0.38f) { float t = (u - 0.22f) / 0.16f; magDy = -0.38f * t * t; }
+        else if (u >= 0.38f && u < 0.48f) magShow = false;
+        else if (u >= 0.48f && u < 0.68f) { float t = Smooth01((u - 0.48f) / 0.20f); magDy = -0.32f * (1 - t); magTilt = 10.0f * (1 - t); }
+    }
+    float handL = 0.0f;
+    if (u >= 0) handL = Smooth01((u - 0.14f) / 0.12f) * (1.0f - Smooth01((u - 0.66f) / 0.12f));
+
+    Pose_Push(&p);
+    /* mano derecha + antebrazo (suelta la empunadura para accionar el cerrojo) */
+    {
+        float gx = Lerp(0.0f, 0.072f, rBolt), gy = Lerp(-0.055f, 0.030f + 0.024f * boltLift, rBolt);
+        float gz = Lerp(0.028f, -0.130f + boltBack * 0.105f, rBolt);
+        rlPushMatrix(); rlTranslatef(gx, gy, gz);
+        Box(0, 0, 0, 0.066f, 0.078f, 0.064f, K_GLOVE);
+        Fingers(0, 0.015f, -0.036f, 0.064f, 0.0115f, 3, -0.019f, 0.0f);
+        Cyl(-0.036f, 0.043f, 0.012f, -0.032f, 0.035f, -0.048f, 0.0115f, 0.010f, 6, K_GLOVE);
+        Box(0.034f, 0.010f, 0.0f, 0.004f, 0.058f, 0.004f, K_CUFF);
+        rlRotatef(35, 1, 0, 0);
+        rlTranslatef(0, -0.015f, 0.015f);
+        Forearm(0.62f, 0.085f);
+        rlPopMatrix();
+    }
+
+    /* culata tactica con abertura thumbhole y carrillera */
+    Box(0, 0.005f, 0.17f, 0.046f, 0.032f, 0.30f, olive);
+    Box(0, -0.056f, 0.19f, 0.040f, 0.022f, 0.24f, oliveD);
+    Box(0, -0.028f, 0.30f, 0.046f, 0.092f, 0.055f, olive);
+    Box(0, -0.028f, 0.335f, 0.050f, 0.098f, 0.026f, dark);       /* cantonera */
+    Box(0, 0.032f, 0.18f, 0.044f, 0.026f, 0.14f, dark);           /* carrillera */
+    Box(0, 0.046f, 0.18f, 0.040f, 0.006f, 0.12f, oliveHi);
+
+    /* chasis y receptor */
+    Box(0, -0.016f, -0.34f, 0.056f, 0.044f, 0.72f, olive);
+    Box(0, 0.024f, -0.18f, 0.052f, 0.052f, 0.40f, metal);
+    Box(0, 0.052f, -0.18f, 0.034f, 0.010f, 0.34f, dark);          /* riel superior */
+    for (int s = -1; s <= 1; s += 2) {
+        Box(s * 0.0285f, -0.014f, -0.44f, 0.0018f, 0.012f, 0.42f, oliveHi);
+        for (int i = 0; i < 4; i++)
+            Box(s * 0.0285f, -0.016f, -0.44f - i * 0.055f, 0.0018f, 0.022f, 0.026f, oliveD);
+    }
+    Box(0.0266f, 0.028f, -0.17f, 0.002f, 0.022f, 0.095f, dark);   /* ventana de eyeccion */
+
+    /* cerrojo + palanca animada */
+    {
+        float bz = boltBack * 0.105f;
+        Cyl(0, 0.028f, -0.08f + bz, 0, 0.028f, -0.22f + bz, 0.014f, 0.014f, 8, metal2);
+        rlPushMatrix();
+        rlTranslatef(0.024f, 0.028f, -0.135f + bz);
+        rlRotatef(boltLift * 62.0f, 0, 0, 1);
+        Cyl(0, 0, 0, 0.046f, -0.010f, 0.006f, 0.006f, 0.005f, 6, metal2);
+        Ball(0.050f, -0.012f, 0.008f, 0.015f, dark);
+        Box(0.050f, -0.012f, 0.008f, 0.008f, 0.008f, 0.032f, K_CYAN);
+        rlPopMatrix();
+    }
+
+    /* mira telescopica montada */
+    Box(0, 0.068f, -0.10f, 0.032f, 0.026f, 0.024f, dark);
+    Box(0, 0.068f, -0.26f, 0.032f, 0.026f, 0.024f, dark);
+    Cyl(0, 0.092f, -0.03f, 0, 0.092f, -0.32f, 0.019f, 0.019f, 10, dark);
+    Cyl(0, 0.092f, 0.02f, 0, 0.092f, -0.03f, 0.024f, 0.020f, 10, metal);        /* ocular */
+    Cyl(0, 0.092f, 0.021f, 0, 0.092f, 0.019f, 0.018f, 0.018f, 10, K_CYAN);      /* lente trasera */
+    Cyl(0, 0.092f, -0.32f, 0, 0.092f, -0.43f, 0.020f, 0.030f, 10, dark);        /* campana frontal */
+    Cyl(0, 0.092f, -0.425f, 0, 0.092f, -0.432f, 0.031f, 0.031f, 10, K_MAGENTA); /* aro neon */
+    Cyl(0, 0.092f, -0.432f, 0, 0.092f, -0.433f, 0.025f, 0.025f, 10, K_CYAN);
+    Cyl(0, 0.112f, -0.18f, 0, 0.128f, -0.18f, 0.012f, 0.012f, 8, metal2);       /* torreta sup */
+    Cyl(0, 0.128f, -0.18f, 0, 0.132f, -0.18f, 0.010f, 0.010f, 8, K_GOLD);
+    Cyl(0.018f, 0.092f, -0.18f, 0.034f, 0.092f, -0.18f, 0.011f, 0.011f, 8, metal2);
+
+    /* canon largo flotante + freno de boca AWP */
+    Cyl(0, 0.024f, -0.38f, 0, 0.024f, -1.10f, 0.014f, 0.012f, 8, dark);
+    Box(0, 0.024f, -1.13f, 0.032f, 0.034f, 0.075f, metal);
+    Box(0, 0.024f, -1.11f, 0.036f, 0.020f, 0.012f, dark);
+    Box(0, 0.024f, -1.14f, 0.036f, 0.020f, 0.012f, dark);
+    Box(0, 0.024f, -1.162f, 0.034f, 0.036f, 0.010f, K_MAGENTA);
+    Cyl(0, 0.024f, -1.168f, 0, 0.024f, -1.169f, 0.008f, 0.008f, 8, R_INK);
+
+    /* bipode plegado bajo el guardamanos */
+    Box(0, -0.042f, -0.66f, 0.038f, 0.018f, 0.040f, dark);
+    for (int s = -1; s <= 1; s += 2) {
+        Cyl(s * 0.022f, -0.044f, -0.66f, s * 0.026f, -0.048f, -0.84f, 0.007f, 0.007f, 6, metal2);
+        Box(s * 0.026f, -0.048f, -0.855f, 0.016f, 0.016f, 0.026f, dark);
+    }
+
+    /* cargador */
+    if (magShow) {
+        rlPushMatrix(); rlTranslatef(0, -0.04f + magDy, -0.22f); rlRotatef(magTilt, 1, 0, 0);
+        Box(0, -0.045f, 0, 0.036f, 0.090f, 0.078f, dark);
+        Box(0, -0.094f, 0, 0.042f, 0.012f, 0.086f, K_MAGENTA);
+        rlPopMatrix();
+    }
+
+    /* empunadura + guardamonte */
+    rlPushMatrix(); rlTranslatef(0, -0.025f, 0.02f); rlRotatef(-16, 1, 0, 0);
+    Box(0, -0.048f, 0, 0.034f, 0.10f, 0.046f, oliveD);
+    rlPopMatrix();
+    Box(0, -0.044f, -0.095f, 0.012f, 0.007f, 0.072f, dark);
+    Box(0, -0.030f, -0.062f, 0.006f, 0.022f, 0.006f, K_GOLD);
+
+    /* mano izquierda + antebrazo */
+    {
+        float hx = Lerp(-0.006f, -0.020f, handL), hy = Lerp(-0.048f, -0.185f, handL), hz = Lerp(-0.48f, -0.22f, handL);
+        rlPushMatrix(); rlTranslatef(hx, hy, hz);
+        Box(0, 0, 0, 0.075f, 0.055f, 0.130f, K_GLOVE);
+        Fingers(0, -0.030f, -0.018f, 0.072f, 0.0115f, 3, 0.0f, 0.032f);
+        Cyl(0.032f, 0.022f, 0.040f, 0.030f, 0.030f, -0.050f, 0.0115f, 0.010f, 6, K_GLOVE);
+        rlRotatef(-28, 0, 1, 0); rlRotatef(30, 1, 0, 0);
+        rlTranslatef(0, 0, 0.065f);
+        Forearm(0.80f, 0.075f);
+        rlPopMatrix();
+    }
+
+    if (a->muzzle && a->kick > 0.78f) Flash((Vector3){0, 0.024f, -1.20f}, 0.085f, a);
+    rlPopMatrix();
+}
+
+/* =====================================================================
+ *  ESCOPETA (M3 Pump)
+ * ===================================================================== */
+static const Key SHOTGUN_RELOAD[] = {
+    {0.00f, { 0.000f,  0.000f, 0.000f,   0,   0,   0}},
+    {0.12f, {-0.030f,  0.030f, 0.040f, -12,  10,  28}},
+    {0.26f, {-0.070f,  0.060f, 0.060f, -20,  16,  44}},
+    {0.50f, {-0.075f,  0.055f, 0.065f, -18,  15,  42}},
+    {0.72f, {-0.065f,  0.050f, 0.055f, -15,  14,  36}},
+    {0.84f, {-0.020f,  0.020f, 0.030f,  -4,   6,  10}},
+    {0.93f, { 0.010f,  0.010f, -0.005f,  1,   2,  -2}},
+    {1.00f, { 0.000f,  0.000f, 0.000f,   0,   0,   0}},
+};
+static const Key SHOTGUN_INSPECT[] = {
+    {0.00f, { 0.00f,  0.00f,  0.00f,   0,   0,   0}},
+    {0.10f, { 0.02f, -0.03f,  0.04f,   4,   5,   3}},
+    {0.28f, {-0.15f,  0.11f, -0.10f, -52,  10, -16}},
+    {0.46f, {-0.16f,  0.12f, -0.11f, -60,  12, -20}},
+    {0.62f, {-0.15f,  0.16f, -0.08f, -10,  24,  -4}},
+    {0.78f, {-0.15f,  0.10f, -0.10f,  52,   8,  16}},
+    {0.92f, { 0.01f, -0.01f,  0.02f,  -4,  -3,  -2}},
+    {1.00f, { 0.00f,  0.00f,  0.00f,   0,   0,   0}},
+};
+
+static void VM_Shotgun(const ViewAnim *a) {
+    Pose p = {0.22f, -0.26f, -0.50f, 1.8f, 0.9f, 0.0f, -0.28f};
+    Pose_Common(&p, a, true, SHOTGUN_RELOAD, (int)(sizeof SHOTGUN_RELOAD / sizeof SHOTGUN_RELOAD[0]),
+                SHOTGUN_INSPECT, (int)(sizeof SHOTGUN_INSPECT / sizeof SHOTGUN_INSPECT[0]));
+
+    Color metal = {60, 65, 88, 255}, metal2 = {98, 106, 138, 255}, dark = {28, 30, 44, 255};
+    Color gripW = {206, 94, 46, 255}, gripD = {138, 56, 30, 255};
+
+    float u = a->reload, iu = a->inspectU, bu = a->boltU;
+    float pumpBack = 0.0f;
+    if (bu >= 0) {
+        float tilt = Pulse(bu, 0.14f, 0.92f);
+        p.pit += 6.0f * tilt; p.rol -= 8.0f * tilt; p.tz += 0.020f * tilt;
+        if (bu > 0.20f && bu < 0.52f) pumpBack = Smooth01((bu - 0.20f) / 0.32f);
+        else if (bu >= 0.52f && bu < 0.84f) pumpBack = 1.0f - Smooth01((bu - 0.52f) / 0.32f);
+    }
+    if (u >= 0.80f) pumpBack = Pulse(u, 0.80f, 0.95f);
+    if (iu >= 0) pumpBack = 0.65f * Pulse(iu, 0.52f, 0.72f);
+
+    float handFeed = 0.0f;
+    if (u >= 0 && u < 0.78f) {
+        handFeed = Smooth01((u - 0.14f) / 0.12f) * (1.0f - Smooth01((u - 0.66f) / 0.12f));
+        handFeed *= 0.65f + 0.35f * sinf(u * 26.0f);   /* ritmo de meter cartuchos */
+    }
+
+    Pose_Push(&p);
+    /* antebrazo derecho + mano */
+    rlPushMatrix(); rlTranslatef(0.0f, -0.07f, 0.04f); rlRotatef(35, 1, 0, 0);
+    Forearm(0.60f, 0.085f);
+    rlPopMatrix();
+
+    /* culata */
+    rlPushMatrix(); rlTranslatef(0, 0, 0.19f); rlRotatef(-5, 1, 0, 0);
+    Box(0, -0.018f, 0.0f, 0.042f, 0.074f, 0.30f, dark);
+    for (int s = -1; s <= 1; s += 2) Box(s * 0.0215f, -0.008f, 0.02f, 0.0014f, 0.008f, 0.22f, K_MAGENTA);
+    Box(0, -0.028f, 0.162f, 0.048f, 0.092f, 0.024f, metal);
+    rlPopMatrix();
+
+    /* cajon de mecanismos */
+    Box(0, 0.018f, -0.18f, 0.054f, 0.064f, 0.36f, metal);
+    Box(0, 0.052f, -0.18f, 0.036f, 0.006f, 0.32f, metal2);
+    Box(0.0276f, 0.028f, -0.20f + pumpBack * 0.065f, 0.002f, 0.022f, 0.085f, dark);   /* ventana eyeccion */
+    Box(0.0290f, 0.028f, -0.20f + pumpBack * 0.065f, 0.003f, 0.018f, 0.070f, metal2); /* cierre */
+
+    /* portacartuchos lateral (4 cartuchos visibles) */
+    Box(-0.029f, 0.020f, -0.17f, 0.008f, 0.030f, 0.14f, dark);
+    for (int i = 0; i < 4; i++) {
+        float cz = -0.125f - i * 0.030f;
+        Cyl(-0.034f, 0.004f, cz, -0.034f, 0.040f, cz, 0.009f, 0.009f, 8, K_MAGENTA);
+        Cyl(-0.034f, 0.000f, cz, -0.034f, 0.010f, cz, 0.0095f, 0.0095f, 8, K_GOLD);
+    }
+
+    /* canon + escudo termico perforado + tubo cargador */
+    Cyl(0, 0.030f, -0.34f, 0, 0.030f, -0.96f, 0.0155f, 0.0145f, 8, dark);
+    Cyl(0, -0.004f, -0.34f, 0, -0.004f, -0.90f, 0.0135f, 0.0135f, 8, metal2);
+    Box(0, -0.004f, -0.905f, 0.030f, 0.030f, 0.018f, K_GOLD);
+    Cyl(0, 0.032f, -0.36f, 0, 0.032f, -0.78f, 0.0185f, 0.0185f, 8, metal);             /* protector termico */
+    for (int i = 0; i < 6; i++)
+        Box(0, 0.042f, -0.40f - i * 0.062f, 0.026f, 0.010f, 0.022f, dark);
+    Cyl(0, 0.030f, -0.945f, 0, 0.030f, -0.962f, 0.0175f, 0.0175f, 8, K_MAGENTA);      /* aro boca */
+    Cyl(0, 0.030f, -0.962f, 0, 0.030f, -0.963f, 0.010f, 0.010f, 8, R_INK);
+    /* mira delantera + trasera */
+    Box(0, 0.052f, -0.94f, 0.007f, 0.012f, 0.010f, dark);
+    Ball(0, 0.060f, -0.94f, 0.0040f, K_CYAN);
+    Box(-0.009f, 0.058f, -0.05f, 0.005f, 0.010f, 0.012f, dark);
+    Box( 0.009f, 0.058f, -0.05f, 0.005f, 0.010f, 0.012f, dark);
+    Ball(-0.009f, 0.064f, -0.05f, 0.0028f, K_CYAN);
+    Ball( 0.009f, 0.064f, -0.05f, 0.0028f, K_CYAN);
+
+    /* corredera / bomba movil */
+    {
+        float pz = pumpBack * 0.115f;
+        Cyl(0, -0.004f, -0.44f + pz, 0, -0.004f, -0.68f + pz, 0.026f, 0.026f, 8, gripW);
+        Box(0, -0.012f, -0.56f + pz, 0.052f, 0.038f, 0.23f, gripW);
+        for (int i = 0; i < 6; i++)
+            Box(0, -0.012f, -0.465f + pz - i * 0.036f, 0.055f, 0.034f, 0.010f, gripD);
+
+        /* mano izquierda sigue a la bomba (o baja al puerto al recargar) */
+        float hx = Lerp(-0.006f, -0.022f, handFeed);
+        float hy = Lerp(-0.044f, -0.125f, handFeed);
+        float hz = Lerp(-0.56f + pz, -0.22f, handFeed);
+        rlPushMatrix(); rlTranslatef(hx, hy, hz);
+        Box(0, 0, 0, 0.075f, 0.054f, 0.126f, K_GLOVE);
+        Fingers(0, -0.028f, -0.018f, 0.072f, 0.0115f, 3, 0.0f, 0.030f);
+        Cyl(0.032f, 0.022f, 0.040f, 0.030f, 0.030f, -0.048f, 0.0115f, 0.010f, 6, K_GLOVE);
+        rlRotatef(-28, 0, 1, 0); rlRotatef(30, 1, 0, 0);
+        rlTranslatef(0, 0, 0.065f);
+        Forearm(0.80f, 0.075f);
+        rlPopMatrix();
+    }
+
+    /* empunadura + guardamonte + mano derecha */
+    rlPushMatrix(); rlTranslatef(0, -0.026f, 0.02f); rlRotatef(-22, 1, 0, 0);
+    Box(0, -0.050f, 0, 0.036f, 0.105f, 0.048f, dark);
+    rlPopMatrix();
+    Box(0, -0.038f, -0.090f, 0.010f, 0.007f, 0.072f, dark);
+    Box(0, -0.026f, -0.058f, 0.006f, 0.020f, 0.006f, K_GOLD);
+    Box(0, -0.055f, 0.028f, 0.066f, 0.080f, 0.062f, K_GLOVE);
+    Fingers(0, -0.040f, -0.008f, 0.064f, 0.0115f, 3, -0.019f, 0.0f);
+    Cyl(-0.036f, -0.012f, 0.040f, -0.032f, -0.020f, -0.020f, 0.0115f, 0.010f, 6, K_GLOVE);
+    Box(0.034f, -0.045f, 0.028f, 0.004f, 0.060f, 0.004f, K_CUFF);
+
+    if (a->muzzle && a->kick > 0.78f) Flash((Vector3){0, 0.030f, -0.99f}, 0.095f, a);
+    rlPopMatrix();
+}
+
+/* =====================================================================
+ *  MINI SUBFUSIL (MAC-10)
+ * ===================================================================== */
+static const Key MAC10_RELOAD[] = {
+    {0.00f, { 0.000f,  0.000f, 0.000f,   0,   0,   0}},
+    {0.10f, { 0.010f,  0.015f, 0.030f,   0,   4,   0}},
+    {0.26f, {-0.065f,  0.025f, 0.065f,  12,  -8, -26}},
+    {0.48f, {-0.075f,  0.035f, 0.075f,  14, -10, -32}},
+    {0.70f, {-0.055f,  0.020f, 0.055f,  10,  -6, -22}},
+    {0.82f, {-0.020f,  0.010f, 0.030f,   4,  -2,  -8}},
+    {0.92f, { 0.005f,  0.010f, -0.006f,  0,   2,   2}},
+    {1.00f, { 0.000f,  0.000f, 0.000f,   0,   0,   0}},
+};
+static const Key MAC10_INSPECT[] = {
+    {0.00f, { 0.00f,  0.00f, 0.00f,   0,   0,   0}},
+    {0.10f, { 0.02f, -0.03f, 0.04f,   4,   6,   3}},
+    {0.28f, {-0.15f,  0.10f, 0.12f, -62,  10, -14}},
+    {0.46f, {-0.16f,  0.11f, 0.13f, -70,  14, -18}},
+    {0.58f, {-0.14f,  0.16f, 0.11f, -15,  28,  -4}},
+    {0.72f, {-0.16f,  0.09f, 0.12f,  62,   8,  14}},
+    {0.86f, {-0.14f,  0.08f, 0.11f,  68,   9,  16}},
+    {0.94f, { 0.02f, -0.02f, 0.02f,  -4,  -3,  -2}},
+    {1.00f, { 0.00f,  0.00f, 0.00f,   0,   0,   0}},
+};
+
+static void VM_Mac10(const ViewAnim *a) {
+    Pose p = {0.20f, -0.21f, -0.52f, 2.5f, 1.0f, 0.0f, -0.10f};
+    Pose_Common(&p, a, true, MAC10_RELOAD, (int)(sizeof MAC10_RELOAD / sizeof MAC10_RELOAD[0]),
+                MAC10_INSPECT, (int)(sizeof MAC10_INSPECT / sizeof MAC10_INSPECT[0]));
+
+    Color steel = {78, 84, 114, 255}, steelHi = {118, 126, 158, 255}, dark = {30, 32, 48, 255};
+
+    float u = a->reload, iu = a->inspectU;
+    float knobBack = a->kick * 0.045f;
+    if (u >= 0) knobBack += 0.050f * Pulse(u, 0.74f, 0.90f);
+    if (iu >= 0) knobBack += 0.040f * Pulse(iu, 0.36f, 0.48f);
+    float magDy = 0.0f; bool magShow = true;
+    if (u >= 0) {
+        if (u > 0.24f && u < 0.40f) { float t = (u - 0.24f) / 0.16f; magDy = -0.24f * t * t; }
+        else if (u >= 0.40f && u < 0.48f) magShow = false;
+        else if (u >= 0.48f && u < 0.68f) magDy = -0.24f * (1.0f - Smooth01((u - 0.48f) / 0.20f));
+    }
+
+    Pose_Push(&p);
+    /* antebrazo */
+    rlPushMatrix(); rlTranslatef(0, -0.08f, 0.04f); rlRotatef(35, 1, 0, 0);
+    Forearm(0.60f, 0.085f);
+    rlPopMatrix();
+
+    /* cargador largo recto (sale por abajo de la empunadura) */
+    if (magShow) {
+        rlPushMatrix(); rlTranslatef(0, -0.03f + magDy, -0.01f); rlRotatef(-8, 1, 0, 0);
+        Box(0, -0.115f, 0, 0.026f, 0.22f, 0.040f, dark);
+        for (int s = -1; s <= 1; s += 2) Box(s * 0.0135f, -0.125f, 0, 0.0014f, 0.14f, 0.008f, K_CYAN);
+        Box(0, -0.228f, 0, 0.034f, 0.014f, 0.048f, K_MAGENTA);
+        rlPopMatrix();
+    }
+
+    /* cuerpo cuadrado caracteristico MAC-10 */
+    Box(0, 0.024f, -0.095f, 0.048f, 0.056f, 0.25f, steel);
+    Box(0, -0.008f, -0.095f, 0.044f, 0.018f, 0.23f, dark);
+    for (int s = -1; s <= 1; s += 2) {
+        Box(s * 0.0246f, 0.026f, -0.095f, 0.0014f, 0.006f, 0.22f, steelHi);
+        Box(s * 0.0246f, 0.026f, -0.105f, 0.0014f, 0.022f, 0.058f, dark);   /* eyeccion */
+        for (int i = 0; i < 2; i++) Ball(s * 0.0246f, 0.002f, -0.03f - i * 0.11f, 0.004f, K_GOLD);
+    }
+
+    /* culata de alambre plegada arriba + perilla superior del cerrojo */
+    for (int s = -1; s <= 1; s += 2)
+        Cyl(s * 0.020f, 0.055f, 0.025f, s * 0.020f, 0.055f, -0.14f, 0.004f, 0.004f, 6, steelHi);
+    Box(0, 0.056f, 0.028f, 0.046f, 0.012f, 0.012f, dark);
+    Cyl(0, 0.052f, -0.045f + knobBack, 0, 0.078f, -0.045f + knobBack, 0.009f, 0.009f, 8, steelHi);
+    Cyl(0, 0.078f, -0.045f + knobBack, 0, 0.082f, -0.045f + knobBack, 0.008f, 0.008f, 8, K_CYAN);
+
+    /* miras */
+    Box(0, 0.058f, -0.205f, 0.007f, 0.012f, 0.008f, dark);
+    Ball(0, 0.065f, -0.205f, 0.0034f, K_CYAN);
+    Box(-0.008f, 0.058f, 0.012f, 0.005f, 0.010f, 0.008f, dark);
+    Box( 0.008f, 0.058f, 0.012f, 0.005f, 0.010f, 0.008f, dark);
+    Ball(-0.008f, 0.064f, 0.012f, 0.0028f, K_CYAN);
+    Ball( 0.008f, 0.064f, 0.012f, 0.0028f, K_CYAN);
+
+    /* canon corto + boca + correa tactica frontal */
+    Cyl(0, 0.022f, -0.215f, 0, 0.022f, -0.320f, 0.0135f, 0.0135f, 8, dark);
+    Cyl(0, 0.022f, -0.295f, 0, 0.022f, -0.322f, 0.0155f, 0.0155f, 8, K_MAGENTA);
+    Cyl(0, 0.022f, -0.322f, 0, 0.022f, -0.323f, 0.0075f, 0.0075f, 8, R_INK);
+    Box(0, -0.014f, -0.255f, 0.012f, 0.018f, 0.012f, K_GOLD);            /* anilla correa */
+    rlPushMatrix(); rlTranslatef(0, -0.025f, -0.255f); rlRotatef(18, 0, 0, 1);
+    Box(0, -0.036f, 0, 0.010f, 0.065f, 0.022f, K_MAGENTA);
+    rlPopMatrix();
+
+    /* empunadura + guardamonte + mano */
+    rlPushMatrix(); rlTranslatef(0, -0.030f, -0.010f); rlRotatef(-8, 1, 0, 0);
+    Box(0, -0.048f, 0, 0.034f, 0.105f, 0.048f, dark);
+    rlPopMatrix();
+    Box(0, -0.036f, -0.088f, 0.008f, 0.006f, 0.056f, dark);
+    Box(0, -0.024f, -0.114f, 0.008f, 0.024f, 0.006f, dark);
+    Box(0, -0.024f, -0.076f, 0.005f, 0.020f, 0.006f, K_GOLD);
+    Box(0, -0.058f, 0.008f, 0.066f, 0.084f, 0.062f, K_GLOVE);
+    Fingers(0, -0.040f, -0.032f, 0.062f, 0.0115f, 3, -0.019f, 0.0f);
+    Cyl(-0.036f, -0.012f, 0.014f, -0.032f, -0.022f, -0.062f, 0.0115f, 0.010f, 6, K_GLOVE);
+    Box(0.034f, -0.042f, 0.014f, 0.004f, 0.060f, 0.004f, K_CUFF);
+
+    if (a->muzzle && a->kick > 0.78f) Flash((Vector3){0, 0.022f, -0.34f}, 0.055f, a);
+    rlPopMatrix();
+}
+
 /* ---------- registro ---------- */
 typedef struct { const char *name; ViewModelFn fn; } Entry;
 static const Entry TABLE[] = {
     {"knife", VM_Knife},
     {"usp", VM_Usp},
     {"ak47", VM_Ak47},
+    {"deagle", VM_Deagle},
+    {"awp", VM_Awp},
+    {"shotgun", VM_Shotgun},
+    {"mac10", VM_Mac10},
 };
 
 ViewModelFn ViewModels_Find(const char *name) {

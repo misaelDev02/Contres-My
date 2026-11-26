@@ -10,12 +10,16 @@
 typedef struct { const char *name; int kind; float dur; } SoundDef;
 typedef struct { Sound src; Sound alias[ALIASES]; int next; bool ok; } SoundSlot;
 
-enum { K_PISTOL, K_RIFLE, K_SWING, K_KNIFEHIT, K_DRY, K_RELOAD, K_HURT, K_TICK };
+enum { K_PISTOL, K_RIFLE, K_SNIPER, K_SHOTGUN, K_DEAGLE, K_SMG, K_SWING, K_KNIFEHIT, K_DRY, K_RELOAD, K_HURT, K_TICK, K_ZOOM, K_BUY };
 
 static const SoundDef SOUNDS[] = {
-    {"shot_pistol", K_PISTOL, 0.22f}, {"shot_rifle", K_RIFLE, 0.30f}, {"knife_swing", K_SWING, 0.28f},
-    {"knife_hit", K_KNIFEHIT, 0.14f}, {"dry_fire", K_DRY, 0.06f}, {"reload", K_RELOAD, 0.70f},
-    {"hurt", K_HURT, 0.22f}, {"tick", K_TICK, 0.05f}};
+    {"shot_pistol", K_PISTOL, 0.22f}, {"shot_rifle", K_RIFLE, 0.30f},
+    {"shot_sniper", K_SNIPER, 0.55f}, {"shot_shotgun", K_SHOTGUN, 0.42f},
+    {"shot_deagle", K_DEAGLE, 0.32f}, {"shot_smg", K_SMG, 0.16f},
+    {"knife_swing", K_SWING, 0.28f}, {"knife_hit", K_KNIFEHIT, 0.14f},
+    {"dry_fire", K_DRY, 0.06f}, {"reload", K_RELOAD, 0.70f},
+    {"hurt", K_HURT, 0.22f}, {"tick", K_TICK, 0.05f},
+    {"zoom", K_ZOOM, 0.06f}, {"buy", K_BUY, 0.14f}};
 #define NSOUNDS ((int)(sizeof SOUNDS / sizeof SOUNDS[0]))
 
 static SoundSlot slots[NSOUNDS];
@@ -49,6 +53,22 @@ static void Synth(short *out, int n, int kind) {
             lp += (x - lp) * 0.5f;
             s = (lp * 0.8f + x * 0.5f * expf(-t * 90.0f) + sinf(6.2831853f * 90.0f * t) * expf(-t * 30.0f)) * expf(-t * 18.0f) * 1.0f;
             break;
+        case K_SNIPER:
+            lp += (x - lp) * 0.28f;
+            s = (lp * 0.95f + x * 0.65f * expf(-t * 60.0f) + sinf(6.2831853f * 55.0f * t) * expf(-t * 14.0f)) * expf(-t * 7.5f) * 1.1f;
+            break;
+        case K_SHOTGUN:
+            lp += (x - lp) * 0.42f;
+            s = (lp * 1.0f + x * 0.75f * expf(-t * 45.0f) + sinf(6.2831853f * 72.0f * t) * expf(-t * 20.0f)) * expf(-t * 10.5f) * 1.1f;
+            break;
+        case K_DEAGLE:
+            lp += (x - lp) * 0.38f;
+            s = (lp * 0.9f + x * 0.5f * expf(-t * 80.0f) + sinf(6.2831853f * 115.0f * t) * expf(-t * 25.0f)) * expf(-t * 15.0f) * 1.05f;
+            break;
+        case K_SMG:
+            lp += (x - lp) * 0.60f;
+            s = (lp * 0.75f + x * 0.45f * expf(-t * 110.0f) + sinf(6.2831853f * 190.0f * t) * expf(-t * 45.0f)) * expf(-t * 30.0f) * 0.85f;
+            break;
         case K_SWING: {
             lp1 += (x - lp1) * 0.25f; lp2 += (x - lp2) * 0.05f;
             float env = sinf(3.14159f * t / 0.28f); env *= env;
@@ -68,6 +88,12 @@ static void Synth(short *out, int n, int kind) {
             break;
         case K_TICK:
             s = sinf(6.2831853f * 1400.0f * t) * expf(-t * 70.0f) * 0.6f;
+            break;
+        case K_ZOOM:
+            s = (sinf(6.2831853f * 1950.0f * t) * 0.6f + x * 0.25f) * expf(-t * 95.0f);
+            break;
+        case K_BUY:
+            s = (Click(t, 0.0f, 1100.0f) + Click(t, 0.045f, 1550.0f)) * 0.75f;
             break;
         }
         if (s > 1) s = 1;
