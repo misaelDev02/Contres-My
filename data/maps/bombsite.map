@@ -1,0 +1,51 @@
+name Bombsite
+sky 150 175 210
+floor 170 150 120
+fog 40 110
+bounds 33
+player 0 26 0
+
+# atacantes al sur, defensores al norte
+tspawn -8 27
+tspawn -4 27
+tspawn 0 27
+tspawn 4 27
+tspawn 8 27
+dspawn -8 -27
+dspawn -4 -27
+dspawn 0 -27
+dspawn 4 -27
+dspawn 8 -27
+
+# sitios de bomba
+site A -19 -12 5
+site B 19 -12 5
+
+mat wall 200 170 125
+mat crate 160 112 62
+mat low 180 150 110
+
+# paredes exteriores
+box wall 0 0 -32 66 6 2
+box wall 0 0 32 66 6 2
+box wall -32 0 0 2 6 62
+box wall 32 0 0 2 6 62
+
+# centro y pasillos
+box wall 0 0 -2 4 5 16
+box low -17 0 8 12 4 2
+box low 17 0 8 12 4 2
+box wall -9 0 -6 2 5 12
+box wall 9 0 -6 2 5 12
+box wall -9 0 20 2 5 10
+box wall 9 0 20 2 5 10
+
+# cobertura en sitios
+box crate -24 0 -8 2 2 2
+box crate -14 0 -17 2 2 2
+box crate -19 0 -12 2 1 2
+box crate 24 0 -8 2 2 2
+box crate 14 0 -17 2 2 2
+box crate 19 0 -12 2 1 2
+box crate -22 0 2 3 2 2
+box crate 22 0 2 3 2 2

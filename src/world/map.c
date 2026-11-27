@@ -1,4 +1,6 @@
 #include "map.h"
+#include "nav.h"
+#include "renderer.h"
 #include "rlgl.h"
 #include <ctype.h>
 
@@ -105,6 +107,17 @@ bool Map_Load(Map *m, const char *path) {
             m->playerYaw = (float)atof(t[3]) * DEG2RAD;
         } else if (!strcmp(t[0], "spawn") && n >= 3) {
             if (m->spawnCount < MAP_MAX_SPAWNS) m->spawns[m->spawnCount++] = V3((float)atof(t[1]), 0, (float)atof(t[2]));
+        } else if (!strcmp(t[0], "tspawn") && n >= 3) {
+            if (m->atkCount < MAP_MAX_TEAM) m->atkSpawns[m->atkCount++] = V3((float)atof(t[1]), 0, (float)atof(t[2]));
+        } else if (!strcmp(t[0], "dspawn") && n >= 3) {
+            if (m->defCount < MAP_MAX_TEAM) m->defSpawns[m->defCount++] = V3((float)atof(t[1]), 0, (float)atof(t[2]));
+        } else if (!strcmp(t[0], "site") && n >= 5) {
+            if (m->siteCount < MAP_MAX_SITES) {
+                StrCopy(m->sites[m->siteCount].name, sizeof m->sites[0].name, t[1]);
+                m->sites[m->siteCount].pos = V3((float)atof(t[2]), 0, (float)atof(t[3]));
+                m->sites[m->siteCount].r = (float)atof(t[4]);
+                m->siteCount++;
+            }
         } else if (!strcmp(t[0], "mat") && n >= 5) {
             if (matCount < 32) {
                 StrCopy(mats[matCount].name, sizeof mats[0].name, t[1]);
@@ -123,7 +136,7 @@ bool Map_Load(Map *m, const char *path) {
         } else if (!strcmp(t[0], "model") && n >= 2) {  /* model archivo.msh (relativo a la carpeta del .map) */
             char dir[256]; snprintf(dir, sizeof dir, "%s", GetDirectoryPath(path));
             LoadMesh(m, TextFormat("%s/%s", dir, t[1]));
-        } else if (!strcmp(t[0], "row") && n >= 12) {
+        } else if (!strcmp(t[0], "row") && n >= 11) {
             float cx = (float)atof(t[2]), by = (float)atof(t[3]), cz = (float)atof(t[4]);
             float sx = (float)atof(t[5]), sy = (float)atof(t[6]), sz = (float)atof(t[7]);
             int count = atoi(t[8]); float dx = (float)atof(t[9]), dz = (float)atof(t[10]);
@@ -143,6 +156,7 @@ bool Map_Load(Map *m, const char *path) {
 }
 
 void Map_Free(Map *m) {
+    Nav_Free(m);
     free(m->solids); m->solids = NULL; m->solidCount = m->solidCap = 0;
     free(m->tris); m->tris = NULL; m->triCount = 0;
 }
@@ -155,6 +169,15 @@ void Map_Draw(const Map *m) {
         BoundingBox b = m->solids[i].box;
         Vector3 c = {(b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2};
         DrawCube(c, b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z, m->solids[i].col);
+    }
+
+    if (m->siteCount > 0 && !Renderer_InkMode()) {            /* zonas de bomba: disco + haz de luz */
+        for (int i = 0; i < m->siteCount; i++) {
+            Color c = i == 0 ? (Color){255, 90, 60, 70} : (Color){60, 180, 255, 70};
+            DrawCylinder(V3(m->sites[i].pos.x, 0.03f, m->sites[i].pos.z), m->sites[i].r, m->sites[i].r, 0.02f, 32, c);
+            c.a = 28;
+            DrawCylinder(V3(m->sites[i].pos.x, 0.0f, m->sites[i].pos.z), 0.35f, 0.35f, 9.0f, 10, c);
+        }
     }
 
     if (m->triCount > 0) {

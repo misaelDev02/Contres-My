@@ -27,6 +27,13 @@ static bool LoadMap(Game *g, const char *name) {
 }
 
 static void Restart(Game *g) {
+    Fx_Reset();
+    Hud_Reset();
+    if (g->match.active) {
+        Match_Start(&g->match, &g->world, &g->player, &g->cfg);
+        if (g->match.active) { Renderer_SetFog(g->world.map.sky, g->world.map.fogNear, g->world.map.fogFar); return; }
+    }
+    g->world.playerTeam = 0;
     Player_Reset(&g->player, &g->world.map, &g->cfg);
     if (g->forceWeapon) {
         const WeaponDef *fw = Weapons_Find(g->forceWeapon);
@@ -34,8 +41,6 @@ static void Restart(Game *g) {
     }
     Enemies_Reset(&g->world.enemies, &g->world.map, &g->cfg, g->player.pos);
     Renderer_SetFog(g->world.map.sky, g->world.map.fogNear, g->world.map.fogFar);
-    Fx_Reset();
-    Hud_Reset();
 }
 
 /* game.cfg primero; encima settings.cfg (lo que guarda el menu de ajustes). */
@@ -110,7 +115,21 @@ static void SetMainMenu(Game *g) {
     Menu_Open(&g->menu, MENU_MAIN);
 }
 
+static bool SelectMap(Game *g, const char *name) {
+    for (int i = 0; i < g->mapCount; i++)
+        if (!strcmp(g->mapFiles[i], name)) { if (!LoadMap(g, name)) return false; g->mapIndex = i; return true; }
+    return false;
+}
+
+static bool StartMatch(Game *g) {
+    if (!SelectMap(g, g->cfg.match.map)) { Hud_Push("No existe el mapa del modo competitivo"); return false; }
+    g->match.active = true;
+    Restart(g);
+    return g->match.active;
+}
+
 static void ChangeMap(Game *g, int idx) {
+    g->match.active = false;
     g->mapIndex = idx;
     StrCopy(g->cfg.game.map, sizeof g->cfg.game.map, g->mapFiles[idx]);
     if (!LoadMap(g, g->mapFiles[idx])) { Hud_Push("No se pudo cargar el mapa"); return; }
@@ -120,7 +139,12 @@ static void ChangeMap(Game *g, int idx) {
 
 static void HandleMenuEvent(Game *g, MenuEvent ev) {
     switch (ev) {
-    case MEV_PLAY:          Restart(g); SetPlaying(g); break;
+    case MEV_PLAY:
+        g->match.active = false;
+        SelectMap(g, g->cfg.game.map);
+        Restart(g); SetPlaying(g);
+        break;
+    case MEV_PLAY_MATCH:    if (StartMatch(g)) SetPlaying(g); break;
     case MEV_RESUME:        SetPlaying(g); break;
     case MEV_RESTART:       Restart(g); SetPlaying(g); break;
     case MEV_LOAD_MAP:
@@ -131,6 +155,7 @@ static void HandleMenuEvent(Game *g, MenuEvent ev) {
     case MEV_SAVE_SETTINGS: SaveSettings(g); break;
     case MEV_BUY_WEAPON: {
         const WeaponDef *wd = Weapons_At(g->menu.arg);
+        if (g->match.active) { Match_Buy(&g->match, &g->player, wd); break; }
         if (wd) {
             Arsenal_EquipOrReplace(&g->player.arsenal, wd);
             Audio_Play("buy", 0.7f, 1.0f);
@@ -152,6 +177,7 @@ bool Game_Init(Game *g, int argc, char **argv) {
         else if (!strcmp(argv[i], "--shot") && i + 1 < argc) g->shotPath = argv[++i];
         else if (!strcmp(argv[i], "--weapon") && i + 1 < argc) g->forceWeapon = argv[++i];
         else if (!strcmp(argv[i], "--autofire")) g->autoFire = true;
+        else if (!strcmp(argv[i], "--match")) g->startMatch = true;
     }
     if (!FileExists("data/game.cfg")) ChangeDirectory(GetApplicationDirectory());
 
@@ -173,11 +199,12 @@ bool Game_Init(Game *g, int argc, char **argv) {
     Enemies_LoadDefs("data/enemies.cfg");
     ScanMaps(g);
     if (g->mapCount == 0 || !LoadMap(g, g->mapFiles[g->mapIndex])) { TraceLog(LOG_ERROR, "No hay mapas en data/maps"); return false; }
-    Restart(g);
+    if (g->startMatch) StartMatch(g);
+    if (!g->match.active) Restart(g);
     if (g->autoFire) Input_ForceHeld(ACT_FIRE, true);
 
     /* modo prueba (--frames): directo a jugar. Normal: pantalla de inicio. */
-    if (g->maxFrames > 0) SetPlaying(g); else SetMainMenu(g);
+    if (g->maxFrames > 0 || g->match.active) SetPlaying(g); else SetMainMenu(g);
     return true;
 }
 
@@ -190,11 +217,12 @@ void Game_Shutdown(Game *g) {
 
 /* ---------- loop ---------- */
 static void Update(Game *g, float dt) {
-    if (Input_Pressed(ACT_RESTART)) Restart(g);
+    if (Input_Pressed(ACT_RESTART) && !g->match.active) Restart(g);
     if (Input_Pressed(ACT_RELOAD_DATA)) ReloadData(g);
     if (Input_Pressed(ACT_NEXT_MAP) && g->mapCount > 1) ChangeMap(g, (g->mapIndex + 1) % g->mapCount);
     Player_Update(&g->player, &g->world, &g->cfg, dt);
-    Enemies_Update(&g->world.enemies, &g->world, &g->player, dt);
+    if (g->match.active) Match_Update(&g->match, &g->world, &g->player, &g->cfg, dt);
+    else Enemies_Update(&g->world.enemies, &g->world, &g->player, dt);
     Fx_Update(dt);
     Hud_Update(dt);
 }
@@ -213,6 +241,7 @@ static void DrawScene(Game *g, Camera3D *cam, Camera3D *vcam, bool menuBg, bool 
     Renderer_BeginWorld(cam);
     Map_Draw(&g->world.map);
     if (!menuBg) Enemies_Draw(&g->world.enemies);
+    if (!menuBg) Match_DrawWorld(&g->match);
     if (withFx && !menuBg) Fx_Draw();
     Renderer_EndWorld();
     if (!menuBg && !g->player.dead && g->player.arsenal.scopeZoom == 0) {
@@ -225,7 +254,9 @@ static void DrawScene(Game *g, Camera3D *cam, Camera3D *vcam, bool menuBg, bool 
 static MenuEvent Draw(Game *g, bool lastFrame) {
     bool menuBg = g->state == GS_MENU;
     Camera3D cam = {0};
-    if (menuBg) OrbitCamera(g, &cam); else Player_Camera(&g->player, &g->cfg, &cam);
+    if (menuBg) OrbitCamera(g, &cam);
+    else if (g->match.active && g->player.dead && Match_SpectateCam(&g->match, &g->world, &g->cfg, &cam)) { }
+    else Player_Camera(&g->player, &g->cfg, &cam);
     Camera3D vcam = {0};
     vcam.target = V3(0, 0, -1); vcam.up = V3(0, 1, 0);
     vcam.fovy = g->cfg.video.vm_fov; vcam.projection = CAMERA_PERSPECTIVE;
@@ -244,7 +275,8 @@ static MenuEvent Draw(Game *g, bool lastFrame) {
         Renderer_InkEnd();
     }
 
-    if (!menuBg) Hud_Draw(&g->player, &g->world, &g->cfg, cam);
+    if (!menuBg) { Hud_Draw(&g->player, &g->world, &g->cfg, cam); Match_DrawHud(&g->match, &g->player, &g->world); }
+    g->menu.money = g->match.active ? g->match.money : -1;
 
     MenuEvent ev = MEV_NONE;
     if (g->state != GS_PLAYING) ev = Menu_Draw(&g->menu, &g->cfg, g->mapFiles, g->mapCount, g->mapIndex, &g->player.arsenal);
@@ -252,6 +284,12 @@ static MenuEvent Draw(Game *g, bool lastFrame) {
     if (lastFrame && g->shotPath) { rlDrawRenderBatchActive(); TakeScreenshot(g->shotPath); }
     EndDrawing();
     return ev;
+}
+
+static bool ShopAllowed(Game *g) {
+    if (!g->match.active || g->match.phase == MP_BUY) return true;
+    Hud_Push("Solo puedes comprar al inicio de la ronda");
+    return false;
 }
 
 void Game_Run(Game *g) {
@@ -263,8 +301,12 @@ void Game_Run(Game *g) {
 
         if (g->state == GS_PLAYING) {
             if (Input_Pressed(ACT_PAUSE)) SetPaused(g);
-            else if (Input_Pressed(ACT_SHOP) && !g->player.dead) SetShop(g);
+            else if (Input_Pressed(ACT_SHOP) && !g->player.dead && ShopAllowed(g)) SetShop(g);
             else Update(g, dt);
+        } else if (g->state == GS_SHOP && g->match.active) {     /* el reloj de compras sigue corriendo */
+            Match_Update(&g->match, &g->world, &g->player, &g->cfg, dt);
+            Fx_Update(dt); Hud_Update(dt);
+            if (g->match.phase != MP_BUY) SetPlaying(g);
         } else if (Input_Pressed(ACT_RELOAD_DATA)) {
             ReloadData(g);
         }

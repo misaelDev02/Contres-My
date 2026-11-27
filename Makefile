@@ -19,6 +19,8 @@ endif
 UNAME := $(shell uname -s)
 ifeq ($(UNAME),Darwin)
   LDLIBS := -lraylib -framework OpenGL -framework Cocoa -framework IOKit -framework CoreVideo
+else ifneq (,$(findstring MINGW,$(UNAME)))
+  LDLIBS := -lraylib -lopengl32 -lgdi32 -lwinmm
 else
   LDLIBS := -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
 endif

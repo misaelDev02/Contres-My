@@ -3,6 +3,8 @@
 #include "fx.h"
 #include "hud.h"
 
+static bool Friendly(const World *w, const Enemy *e) { return w->playerTeam && e->team == w->playerTeam; }
+
 TraceHit Combat_Trace(World *w, Ray ray, float maxDist) {
     TraceHit h;
     memset(&h, 0, sizeof h);
@@ -14,7 +16,7 @@ TraceHit Combat_Trace(World *w, Ray ray, float maxDist) {
     EnemySystem *es = &w->enemies;
     for (int i = 0; i < es->count; i++) {
         Enemy *e = &es->list[i];
-        if (!e->alive) continue;
+        if (!e->alive || Friendly(w, e)) continue;
         RayCollision rh = GetRayCollisionBox(ray, Enemy_HeadBox(e));
         RayCollision rb = GetRayCollisionBox(ray, Enemy_BodyBox(e));
         bool head = rh.hit && (!rb.hit || rh.distance <= rb.distance + 0.3f);
@@ -31,6 +33,8 @@ TraceHit Combat_Trace(World *w, Ray ray, float maxDist) {
 void Combat_DamageEnemy(World *w, Player *p, Enemy *e, float dmg, bool head, Vector3 knockDir) {
     e->hp -= dmg;
     e->flash = 0.18f;
+    e->bot.lastAttacker = -1;
+    e->bot.alert = 2.0f;
     p->hitmarker = head ? 0.30f : 0.22f;
     p->hitHead = head;
     e->knock = Vector3Scale(knockDir, head ? 2.0f : 4.0f);
@@ -72,7 +76,7 @@ bool Combat_Melee(World *w, Player *p, const WeaponDef *d, int mode) {
     Enemy *best = NULL; float bestD = 1e9f;
     for (int i = 0; i < w->enemies.count; i++) {
         Enemy *e = &w->enemies.list[i];
-        if (!e->alive) continue;
+        if (!e->alive || Friendly(w, e)) continue;
         Vector3 c = V3(e->pos.x, e->pos.y + 1.0f * e->def->scale, e->pos.z);
         Vector3 to = Vector3Subtract(c, eye);
         float dist = Vector3Length(to);

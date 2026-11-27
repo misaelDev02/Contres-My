@@ -35,11 +35,14 @@ static void DrawRadar(const Player *p, const World *w, int W) {
     for (int i = 0; i < w->enemies.count; i++) {
         const Enemy *e = &w->enemies.list[i];
         if (!e->alive) continue;
+        if (w->playerTeam && e->team != w->playerTeam && e->bot.spotted <= 0) continue;
         float rx = e->pos.x - p->pos.x, rz = e->pos.z - p->pos.z;
         float f = rx * fwd.x + rz * fwd.z, r = rx * right.x + rz * right.z;
         float px = r * 2.4f, py = -f * 2.4f, len = sqrtf(px * px + py * py);
         if (len > R - 4) { px *= (R - 4) / len; py *= (R - 4) / len; }
-        DrawCircle(cx + (int)px, cy + (int)py, 4, e->def->ai == AI_RANGED ? (Color){255, 170, 40, 255} : (Color){235, 60, 50, 255});
+        DrawCircle(cx + (int)px, cy + (int)py, 4,
+                   e->team ? (e->team == w->playerTeam ? (Color){90, 200, 255, 255} : (Color){235, 60, 50, 255})
+                           : (e->def->ai == AI_RANGED ? (Color){255, 170, 40, 255} : (Color){235, 60, 50, 255}));
     }
     DrawTriangle((Vector2){(float)cx, (float)cy - 7}, (Vector2){(float)cx - 5, (float)cy + 5}, (Vector2){(float)cx + 5, (float)cy + 5}, (Color){90, 200, 255, 255});
 }
@@ -95,17 +98,21 @@ void Hud_Draw(const Player *p, const World *w, const GameConfig *cfg, Camera3D c
     const WeaponItem *it = p->arsenal.count ? &p->arsenal.items[p->arsenal.current] : NULL;
 
     /* barras de vida sobre enemigos */
-    Vector3 fwd = Player_Look(p);
+    Vector3 fwd = Vector3Normalize(Vector3Subtract(cam.target, cam.position));
     for (int i = 0; i < w->enemies.count; i++) {
         const Enemy *e = &w->enemies.list[i];
         if (!e->alive) continue;
         Vector3 hpos = V3(e->pos.x, e->pos.y + 2.05f * e->def->scale, e->pos.z);
         Vector3 to = Vector3Subtract(hpos, cam.position);
         if (Vector3Length(to) > 24.0f || Vector3DotProduct(to, fwd) <= 0) continue;
+        if (w->playerTeam) {            /* competitivo: barra de rivales solo si los ves */
+            float L = Vector3Length(to);
+            if (e->team != w->playerTeam && Map_RayDist(&w->map, (Ray){cam.position, Vector3Scale(to, 1.0f / L)}, L, NULL) < L - 0.3f) continue;
+        }
         Vector2 sp = GetWorldToScreen(hpos, cam);
         int bw = 44;
         DrawRectangle((int)sp.x - bw / 2, (int)sp.y, bw, 5, (Color){0, 0, 0, 160});
-        DrawRectangle((int)sp.x - bw / 2, (int)sp.y, (int)(bw * Clamp(e->hp / e->def->hp, 0, 1)), 5, (Color){235, 70, 55, 255});
+        DrawRectangle((int)sp.x - bw / 2, (int)sp.y, (int)(bw * Clamp(e->hp / e->def->hp, 0, 1)), 5, e->team ? TeamColor(e->team) : (Color){235, 70, 55, 255});
         int tw = MeasureText(e->def->name, 12);
         DrawText(e->def->name, (int)sp.x - tw / 2, (int)sp.y - 14, 12, (Color){255, 255, 255, 200});
     }
@@ -182,7 +189,7 @@ void Hud_Draw(const Player *p, const World *w, const GameConfig *cfg, Camera3D c
 
     if (p->dead) {
         DrawRectangle(0, 0, W, H, (Color){0, 0, 0, (unsigned char)(fminf(p->deadT, 1.0f) * 150)});
-        const char *m = "HAS MUERTO", *m2 = "Pulsa BACKSPACE para reaparecer";
+        const char *m = "HAS MUERTO", *m2 = w->playerTeam ? "Reviviras en la siguiente ronda" : "Pulsa BACKSPACE para reaparecer";
         DrawText(m, W / 2 - MeasureText(m, 60) / 2, H / 2 - 50, 60, (Color){230, 50, 40, 255});
         DrawText(m2, W / 2 - MeasureText(m2, 24) / 2, H / 2 + 20, 24, WHITE);
     }

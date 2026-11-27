@@ -7,6 +7,7 @@
 #include "world.h"
 #include "player.h"
 #include "menu.h"
+#include "match.h"
 
 #define MAX_MAPS 16
 
@@ -16,6 +17,7 @@ typedef struct Game {
     GameConfig cfg;
     World world;
     Player player;
+    Match match;
     GameState state;
     Menu menu;
     bool quit;
@@ -25,7 +27,7 @@ typedef struct Game {
     int maxFrames;                 /* >0: salir tras N frames (y arranca directo jugando) */
     const char *shotPath;          /* captura al ultimo frame */
     const char *forceWeapon;       /* arma inicial forzada */
-    bool autoFire;
+    bool autoFire, startMatch;
 } Game;
 
 bool Game_Init(Game *g, int argc, char **argv);

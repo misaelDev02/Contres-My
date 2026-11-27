@@ -13,7 +13,7 @@ static float wheel;
 static const char *ACTION_NAMES[ACT_COUNT] = {
     "forward", "back", "left", "right", "jump", "walk", "fire", "alt_fire", "reload", "inspect", "shop",
     "slot1", "slot2", "slot3", "slot4", "next_weapon", "prev_weapon",
-    "restart", "reload_data", "next_map", "pause"};
+    "restart", "reload_data", "next_map", "pause", "use"};
 
 static const KeyName NAMES[] = {
     {"SPACE", KEY_SPACE, false}, {"SHIFT", KEY_LEFT_SHIFT, false}, {"CTRL", KEY_LEFT_CONTROL, false},
@@ -55,6 +55,7 @@ void Input_Init(void) {
     binds[ACT_RELOAD_DATA] = (Binding){false, KEY_F5};
     binds[ACT_NEXT_MAP] = (Binding){false, KEY_F6};
     binds[ACT_PAUSE] = (Binding){false, KEY_ESCAPE};
+    binds[ACT_USE] = (Binding){false, KEY_F};
 }
 void Input_LoadBindings(const Ini *ini) {
     const IniSection *s = Ini_Find(ini, "keys");

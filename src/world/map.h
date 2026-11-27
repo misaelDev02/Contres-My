@@ -4,6 +4,8 @@
 #include "util.h"
 
 #define MAP_MAX_SPAWNS 32
+#define MAP_MAX_TEAM 8
+#define MAP_MAX_SITES 4
 
 typedef struct { BoundingBox box; Color col; } Solid;   /* col.a == 0 -> colision invisible (cbox) */
 
@@ -15,6 +17,9 @@ typedef struct Map {
     Solid *solids; int solidCount, solidCap;
     Vector3 playerSpawn; float playerYaw;            /* yaw en radianes */
     Vector3 spawns[MAP_MAX_SPAWNS]; int spawnCount;  /* spawns de enemigos */
+    Vector3 atkSpawns[MAP_MAX_TEAM], defSpawns[MAP_MAX_TEAM]; int atkCount, defCount;
+    struct { char name[8]; Vector3 pos; float r; } sites[MAP_MAX_SITES]; int siteCount;
+    unsigned char *navBlock; int *navDist, *navQueue; int navW, navH; float navX0, navZ0;   /* nav.c */
     Color sky, floorCol;
     float fogNear, fogFar, bounds;
     /* malla visual horneada (.msh, ver tools/glb2map.py) */

@@ -6,11 +6,22 @@
 #include "util.h"
 #include "map.h"
 #include "config.h"
+#include "weapon.h"
 
 struct World;
 struct Player;
 
-typedef enum { AI_MELEE, AI_RANGED } AiKind;
+typedef enum { AI_MELEE, AI_RANGED, AI_BOT } AiKind;
+
+typedef struct BotState {
+    const WeaponDef *wep;
+    int money, slot, target, lastAttacker;     /* target: -1 jugador, -2 nadie, >=0 indice de enemigo */
+    Vector3 goal, wp, lastSeen, jitterDir, prevPos;
+    float repath, think, react, shotCd, strafeT, strafeDir, spotted, alert, seenT, jitter, stuckT;
+    bool use, moving, hasPath, postPlant, wasAlive;
+} BotState;
+
+static inline Color TeamColor(int team) { return team == 1 ? (Color){230, 110, 60, 255} : (Color){70, 140, 230, 255}; }
 
 typedef struct EnemyDef {
     char id[32], name[32];
@@ -26,6 +37,8 @@ typedef struct Enemy {
     float hp, yaw;
     bool alive;
     float respawn, atkCd, atkAnim, flash, walk, strafeT, strafeDir;
+    int team; /* 0 = modo normal, 1 = atacantes, 2 = defensores */
+    BotState bot;
 } Enemy;
 
 #define MAX_ENEMIES 24
@@ -38,6 +51,7 @@ typedef struct EnemySystem {
 } EnemySystem;
 
 int  Enemies_LoadDefs(const char *path);
+const EnemyDef *Enemies_FindDef(const char *id);
 void Enemies_Reset(EnemySystem *es, const Map *map, const GameConfig *cfg, Vector3 playerPos);
 void Enemies_Update(EnemySystem *es, struct World *w, struct Player *p, float dt);
 void Enemies_Draw(const EnemySystem *es);

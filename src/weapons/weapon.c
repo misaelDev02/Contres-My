@@ -28,6 +28,7 @@ int Weapons_Load(const char *path) {
         Ini_CopyStr(s, "sfx_reload", d->sfx_reload, sizeof d->sfx_reload, "reload");
         Ini_CopyStr(s, "sfx_hit", d->sfx_hit, sizeof d->sfx_hit, "");
         d->slot = Ini_Int(s, "slot", 1);
+        d->price = Ini_Int(s, "price", 0);
         d->kind = !strcmp(Ini_Str(s, "kind", "hitscan"), "melee") ? WK_MELEE : WK_HITSCAN;
         d->automatic = Ini_Bool(s, "automatic", false);
         d->tracer = Ini_Bool(s, "tracer", true);
@@ -228,6 +229,7 @@ void Arsenal_Update(Arsenal *a, Player *p, World *w, float dt) {
             a->phase = PH_READY;
         break;
     case PH_READY:
+        if (p->frozen) break; /* fase de compra: no se dispara */
         if (d->kind == WK_MELEE) {
             if (Input_Down(ACT_FIRE)) BeginMelee(a, d, 1);
             else if (Input_Down(ACT_ALT_FIRE)) BeginMelee(a, d, 2);

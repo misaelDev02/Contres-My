@@ -137,6 +137,7 @@ MenuEvent Menu_Draw(Menu *m, GameConfig *cfg, char (*mapNames)[64], int mapCount
         Header("CS PROTO", mapCount > 0 ? TextFormat("Mapa: %s", mapNames[curMap]) : NULL);
         baseY = 280;
         if (Button("JUGAR")) ev = MEV_PLAY;
+        if (Button("COMPETITIVO 5v5")) ev = MEV_PLAY_MATCH;
         if (Button("MAPAS")) Go(MENU_MAPS);
         if (Button("AJUSTES")) Go(MENU_SETTINGS);
         if (Button("SALIR")) ev = MEV_QUIT;
@@ -189,7 +190,7 @@ MenuEvent Menu_Draw(Menu *m, GameConfig *cfg, char (*mapNames)[64], int mapCount
     }
 
     case MENU_SHOP: {
-        Header("TIENDA DE ARMAS", "Elige un arma para reemplazar su slot (1-6 o clic)");
+        Header("TIENDA DE ARMAS", m->money >= 0 ? TextFormat("Dinero: $%d - elige un arma (1-6 o clic)", m->money) : "Elige un arma para reemplazar su slot (1-6 o clic)");
         colW = 640; colX = W / 2.0f - colW / 2; rowH = 48;
         float y = 162;
         int total = Weapons_Count(), keyNum = 0;
@@ -214,13 +215,15 @@ MenuEvent Menu_Draw(Menu *m, GameConfig *cfg, char (*mapNames)[64], int mapCount
                 Color tc = sel ? BLACK : WHITE;
                 Color sub = sel ? (Color){30, 30, 40, 255} : (Color){200, 200, 220, 220};
                 int ty = (int)(r.y + (r.height - 22) / 2);
-                const char *left = TextFormat("[%d]  %s%s", keyNum, wd->name, owned ? "   (EQUIPADA)" : "");
+                const char *left = m->money >= 0
+                    ? TextFormat("[%d]  %s   $%d%s", keyNum, wd->name, wd->price, owned ? "  (EQUIPADA)" : "")
+                    : TextFormat("[%d]  %s%s", keyNum, wd->name, owned ? "   (EQUIPADA)" : "");
                 const char *stats = wd->scope
                     ? TextFormat("DMG %.0f   %d/%d   MIRA 2X", wd->damage, wd->mag, wd->reserve)
                     : (wd->pellets > 1
                         ? TextFormat("DMG %.0fx%d   %d/%d", wd->damage, wd->pellets, wd->mag, wd->reserve)
                         : TextFormat("DMG %.0f   %d/%d%s", wd->damage, wd->mag, wd->reserve, wd->automatic ? "   AUTO" : ""));
-                DrawText(left, (int)r.x + 16, ty, 22, owned && !sel ? ACC : tc);
+                DrawText(left, (int)r.x + 16, ty, 22, owned && !sel ? ACC : (m->money >= 0 && wd->price > m->money ? (Color){235, 90, 80, 255} : tc));
                 DrawText(stats, (int)(r.x + r.width - 18 - MeasureText(stats, 18)), ty + 2, 18, sub);
                 bool hover = CheckCollisionPointRec(GetMousePosition(), r);
                 bool quick = keyNum <= 9 && IsKeyPressed(KEY_ONE + keyNum - 1);

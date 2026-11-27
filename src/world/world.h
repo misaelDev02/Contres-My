@@ -7,5 +7,6 @@
 typedef struct World {
     Map map;
     EnemySystem enemies;
+    int playerTeam; /* 0 = modo normal; 1/2 = equipo del jugador */
 } World;
 #endif

@@ -73,6 +73,7 @@ void Player_Update(Player *p, World *w, const GameConfig *cfg, float dt) {
     float mx = (float)Input_Down(ACT_RIGHT) - (float)Input_Down(ACT_LEFT);
     float mz = (float)Input_Down(ACT_FORWARD) - (float)Input_Down(ACT_BACK);
     Vector3 wish = Vector3Add(Vector3Scale(fwdP, mz), Vector3Scale(rightP, mx));
+    if (p->frozen) wish = V3(0, 0, 0);
     float wl = Vector3Length(wish);
     if (wl > 0.001f) wish = Vector3Scale(wish, 1.0f / wl);
 
@@ -83,7 +84,7 @@ void Player_Update(Player *p, World *w, const GameConfig *cfg, float dt) {
     p->vel.x += (wish.x * speed - p->vel.x) * k;
     p->vel.z += (wish.z * speed - p->vel.z) * k;
 
-    if (Input_Pressed(ACT_JUMP) && p->onGround) { p->vel.y = cfg->player.jump; p->onGround = false; }
+    if (!p->frozen && Input_Pressed(ACT_JUMP) && p->onGround) { p->vel.y = cfg->player.jump; p->onGround = false; }
     p->vel.y -= cfg->player.gravity * dt;
 
     Vector3 np = p->pos; np.x += p->vel.x * dt;

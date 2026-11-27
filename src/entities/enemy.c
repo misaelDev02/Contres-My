@@ -22,7 +22,8 @@ int Enemies_LoadDefs(const char *path) {
         memset(d, 0, sizeof *d);
         StrCopy(d->id, sizeof d->id, s->name);
         Ini_CopyStr(s, "name", d->name, sizeof d->name, s->name);
-        d->ai = !strcmp(Ini_Str(s, "ai", "melee"), "ranged") ? AI_RANGED : AI_MELEE;
+        { const char *ai = Ini_Str(s, "ai", "melee");
+          d->ai = !strcmp(ai, "ranged") ? AI_RANGED : !strcmp(ai, "bot") ? AI_BOT : AI_MELEE; }
         d->hp = Ini_Float(s, "hp", 100);
         d->speed = Ini_Float(s, "speed", 3.0f);
         d->damage = Ini_Float(s, "damage", 10);
@@ -43,7 +44,7 @@ int Enemies_LoadDefs(const char *path) {
     return defCount;
 }
 
-static const EnemyDef *FindDef(const char *id) {
+const EnemyDef *Enemies_FindDef(const char *id) {
     for (int i = 0; i < defCount; i++) if (!strcmp(defs[i].id, id)) return &defs[i];
     return NULL;
 }
@@ -91,7 +92,7 @@ void Enemies_Reset(EnemySystem *es, const Map *map, const GameConfig *cfg, Vecto
         char *colon = strchr(tok, ':');
         int weight = 1;
         if (colon) { *colon = 0; weight = atoi(colon + 1); }
-        const EnemyDef *d = FindDef(tok);
+        const EnemyDef *d = Enemies_FindDef(tok);
         if (!d || weight <= 0) { TraceLog(LOG_WARNING, "ENEMIES: tipo desconocido '%s' en enemy_mix", tok); continue; }
         es->mix[es->mixCount].def = d; es->mix[es->mixCount].weight = weight;
         es->mixTotal += weight; es->mixCount++;
@@ -199,6 +200,7 @@ void Enemies_Update(EnemySystem *es, World *w, Player *p, float dt) {
         switch (e->def->ai) {
         case AI_MELEE:  AI_Melee(e, &ctx); break;
         case AI_RANGED: AI_Ranged(e, &ctx); break;
+        case AI_BOT:    break;   /* los bots los mueve src/mode/bots.c */
         }
     }
 }
@@ -209,7 +211,7 @@ static void Limb(Vector3 a, Vector3 b, float r, Color c) { DrawCapsule(a, b, r, 
 static void DrawEnemy(const Enemy *e) {
     const EnemyDef *d = e->def;
     float f = fminf(e->flash * 6.0f, 1.0f);
-    Color pants = TintColor(d->pants, f), shirt = TintColor(d->shirt, f);
+    Color pants = TintColor(d->pants, f), shirt = TintColor(e->team ? TeamColor(e->team) : d->shirt, f);
     Color skin = TintColor(d->skin, f), hair = TintColor(d->band, f), gun = {30, 30, 34, 255};
     Color boot = TintColor((Color){34, 30, 36, 255}, f);
     float ph = sinf(e->walk);

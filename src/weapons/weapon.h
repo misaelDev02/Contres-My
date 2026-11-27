@@ -14,7 +14,7 @@ typedef enum { WK_MELEE, WK_HITSCAN } WeaponKind;
 typedef struct WeaponDef {
     char id[32], name[32], model[32];
     char sfx_fire[32], sfx_alt[32], sfx_reload[32], sfx_hit[32];
-    int slot;
+    int slot, price;
     WeaponKind kind;
     bool automatic, tracer, muzzle, scope, pump;
     /* dano / alcance (melee usa *_alt para el stab) */
